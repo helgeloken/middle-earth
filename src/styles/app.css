@@ -631,6 +631,43 @@ input:focus-visible {
   color: var(--text-secondary);
 }
 
+/* ==================== BOTTOM-LEFT LIVE TERRAIN TELEMETRY ==================== */
+.terrain-telemetry {
+  bottom: 18px;
+  left: 16px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  pointer-events: none;
+  max-width: 380px;
+}
+
+.telemetry-biome {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.telemetry-elev {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.telemetry-zoom {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.telemetry-dot {
+  opacity: 0.38;
+}
+
 /* ==================== BOTTOM-RIGHT CONTROLS & LEGEND ==================== */
 .map-controls {
   position: absolute;
@@ -976,6 +1013,12 @@ input:focus-visible {
 }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+@media (max-width: 1220px) {
+  .terrain-telemetry {
+    display: none;
+  }
+}
+
 @media (max-width: 1120px) {
   .era-switcher {
     top: auto;

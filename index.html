@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="parchment">
+<html lang="en" data-theme="relief">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -108,6 +108,15 @@
 
       <!-- Hover Tooltip -->
       <div id="map-tooltip" class="map-tooltip" role="tooltip" hidden></div>
+
+      <!-- Bottom-left: Live Terrain Probe & Zoom Level -->
+      <div id="terrain-telemetry" class="floating-panel terrain-telemetry" aria-live="polite">
+        <span id="telemetry-biome" class="telemetry-biome">Middle-earth</span>
+        <span class="telemetry-dot">&bull;</span>
+        <span id="telemetry-elev" class="telemetry-elev">Zoom in for landmarks &amp; detail</span>
+        <span class="telemetry-dot">&bull;</span>
+        <span id="telemetry-zoom" class="telemetry-zoom">1.0&times;</span>
+      </div>
 
       <!-- Bottom-right: Zoom, Reset, Legend & Scale Bar -->
       <div id="map-controls" class="map-controls">

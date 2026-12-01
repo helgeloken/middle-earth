@@ -1,3 +1,5 @@
+import { REGION_LABELS } from '../../data/geography';
+import { isSecondAgeGeography } from '../../terrain/heightmap';
 import {
   EraId,
   Journey,
@@ -15,6 +17,7 @@ import {
 } from '../../types/world';
 import { distanceMiles } from '../../utils/distance';
 import { getDisplayNameForEra } from '../../utils/search';
+import { LivingWorldLayer } from './livingWorld';
 import { getBakedTerrainCanvas } from './terrainBaker';
 import { MAP_THEMES, MapThemePalette } from './themes';
 
@@ -32,12 +35,28 @@ interface BBox {
   y2: number;
 }
 
-const MAX_ZOOM = 4.2;
+const MAX_ZOOM = 5.5;
 const DEFAULT_CAMERA: ViewportCameraState = {
   centerX: 1120,
   centerY: 755,
   zoom: 0.92,
 };
+
+const LANDMARK_IDS = new Set<string>([
+  'minas-tirith',
+  'barad-dur',
+  'mount-doom',
+  'hobbiton',
+  'rivendell',
+  'isengard',
+  'edoras',
+  'helms-deep',
+  'argonath',
+  'black-gate',
+  'minas-morgul',
+  'erebor',
+  'mithlond',
+]);
 
 function boxesOverlap(a: BBox, b: BBox): boolean {
   return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
@@ -90,10 +109,11 @@ export class Map2DRenderer implements MapRenderer {
   private callbacks: MapRendererCallbacks;
 
   private era: EraId = 'lotr';
-  private themeId: MapThemeId = 'parchment';
+  private themeId: MapThemeId = 'relief';
   private bakedTerrain: HTMLCanvasElement;
   private previousTerrain: HTMLCanvasElement | null = null;
   private terrainFade = 1;
+  private livingWorld = new LivingWorldLayer();
 
   private locations: Location[] = [];
   private selectedId: string | null = null;
@@ -259,6 +279,10 @@ export class Map2DRenderer implements MapRenderer {
   }
 
   public flyTo(coords: Point2D, targetZoom?: number): void {
+    if (this.hoveredId !== null) {
+      this.hoveredId = null;
+      this.callbacks.onHoverLocation(null, 0, 0);
+    }
     const zoom = targetZoom !== undefined ? this.clampZoom(targetZoom) : Math.max(this.targetCamera.zoom, 1.55);
     this.targetCamera = this.clampCamera({
       centerX: coords[0],
@@ -402,10 +426,11 @@ export class Map2DRenderer implements MapRenderer {
       return;
     }
 
-    // Track pointer for ruler preview & marker hover
+    // Track pointer for ruler preview, terrain probe & marker hover
     const inside = sx >= 0 && sx <= this.width && sy >= 0 && sy <= this.height;
     if (!inside) {
       this.pointerWorld = null;
+      this.callbacks.onCursorTerrainChange?.(null);
       if (this.hoveredId !== null) {
         this.hoveredId = null;
         this.callbacks.onHoverLocation(null, 0, 0);
@@ -414,6 +439,7 @@ export class Map2DRenderer implements MapRenderer {
     }
 
     this.pointerWorld = this.screenToWorld(sx, sy);
+    this.callbacks.onCursorTerrainChange?.(this.pointerWorld);
     const hit = this.hitTestMarker(sx, sy);
     const nextHoverId = hit?.id ?? null;
 
@@ -590,12 +616,86 @@ export class Map2DRenderer implements MapRenderer {
       ctx.fill();
     }
 
+    // 2.5 Living World & Progressive Zoom Detail (LOD) in world space
+    const halfW = (this.width * 0.5) / this.camera.zoom;
+    const halfH = (this.height * 0.5) / this.camera.zoom;
+    this.livingWorld.renderWorldLayer(
+      ctx,
+      this.themeId,
+      this.era,
+      this.camera.zoom,
+      this.animTime,
+      this.camera.centerX - halfW,
+      this.camera.centerY - halfH,
+      this.camera.centerX + halfW,
+      this.camera.centerY + halfH
+    );
+
     ctx.restore();
 
     // 3. Screen-space overlays (crisp at all zoom levels)
+    if (palette.useReliefPixels) {
+      this.drawReliefRegionLabels(ctx, palette);
+    }
     this.drawJourneys(ctx, palette);
     this.drawRuler(ctx, palette);
     this.drawMarkersAndLabels(ctx, palette);
+
+    ctx.restore();
+  }
+
+  private drawReliefRegionLabels(ctx: CanvasRenderingContext2D, palette: MapThemePalette): void {
+    // Stay crisp from 0.5x to 2.2x, then fade gracefully as you dive into ground-level micro-detail
+    const fade = 1 - Math.max(0, Math.min(1, (this.camera.zoom - 2.0) / 1.1));
+    if (fade <= 0.02) return;
+
+    const isSecondAge = isSecondAgeGeography(this.era);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const lbl of REGION_LABELS) {
+      if (lbl.eraOnly === 'second-age' && !isSecondAge) continue;
+      if (lbl.eraOnly === 'third-age' && isSecondAge) continue;
+
+      const [sx, sy] = this.worldToScreen(lbl.coords[0], lbl.coords[1]);
+      if (sx < -160 || sx > this.width + 160 || sy < -80 || sy > this.height + 80) continue;
+
+      const text = lbl.eraText?.[this.era] ?? lbl.text;
+      const lines = text.split('\n');
+      const basePx = lbl.size === 'lg' ? 18 : lbl.size === 'md' ? 13 : 10.5;
+      const fontSize = Math.round(basePx * Math.max(0.85, Math.min(1.35, 0.72 + this.camera.zoom * 0.35)));
+      const weight = lbl.isWater ? '500' : '600';
+      const style = lbl.isWater ? 'italic ' : '';
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (lbl.rotation) ctx.rotate(lbl.rotation);
+      ctx.globalAlpha = fade * (lbl.isWater ? 0.62 : 0.85);
+      ctx.font = `${style}${weight} ${fontSize}px "Cinzel", Georgia, serif`;
+      ctx.fillStyle = lbl.isWater ? palette.regionWaterText : palette.regionText;
+      ctx.strokeStyle = palette.regionHalo;
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+
+      const spacing = lbl.size === 'lg' ? 5 : lbl.size === 'md' ? 3.2 : 2;
+      const lineH = fontSize * 1.28;
+      lines.forEach((line, idx) => {
+        const y = (idx - (lines.length - 1) / 2) * lineH;
+        const chars = Array.from(line);
+        const widths = chars.map((ch) => ctx.measureText(ch).width);
+        const totalW = widths.reduce((sum, w) => sum + w, 0) + spacing * Math.max(0, chars.length - 1);
+        let cursor = -totalW * 0.5;
+        for (let i = 0; i < chars.length; i++) {
+          const cx = cursor + widths[i] * 0.5;
+          ctx.strokeText(chars[i], cx, y);
+          ctx.fillText(chars[i], cx, y);
+          cursor += widths[i] + spacing;
+        }
+      });
+
+      ctx.restore();
+    }
 
     ctx.restore();
   }
@@ -818,55 +918,62 @@ export class Map2DRenderer implements MapRenderer {
 
       const isSelected = loc.id === this.selectedId;
       const isHovered = loc.id === this.hoveredId;
+      const hasLandmark = LANDMARK_IDS.has(loc.id);
+      const landmarkReveal = hasLandmark ? Math.max(0, Math.min(1, (zoom - 1.75) / 0.65)) : 0;
       const baseR = (loc.tier === 1 ? 8.0 : loc.tier === 2 ? 6.4 : 5.2) * zoomScale;
       const radius = isSelected ? baseR + 3.2 : isHovered ? baseR + 2 : baseR;
       const catColor = palette.categoryColors[loc.category];
 
-      this.renderedMarkers.push({ location: loc, sx, sy, radius });
+      this.renderedMarkers.push({ location: loc, sx, sy, radius: Math.max(radius, hasLandmark ? 12 : radius) });
 
       // Animated pulse halo for selected or hovered marker
       if (isSelected || isHovered) {
         const pulse = (Math.sin(this.animTime * 4.2) + 1) * 0.5;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(sx, sy, radius + 5 + pulse * 5, 0, Math.PI * 2);
+        ctx.arc(sx, sy, radius + 6 + pulse * 5, 0, Math.PI * 2);
         ctx.fillStyle = isSelected ? palette.markerSelectedGlow : catColor;
         ctx.globalAlpha = isSelected ? 0.25 * (1 - pulse * 0.45) : 0.18;
         ctx.fill();
         ctx.restore();
       }
 
-      // Marker medallion
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-      ctx.shadowBlur = isSelected ? 10 : 5;
-      ctx.shadowOffsetY = 1.5;
+      // Marker medallion (gently steps aside on close zoom so custom miniature landmarks shine!)
+      const pinAlpha = isSelected || isHovered ? Math.max(0.85, 1 - landmarkReveal * 0.5) : 1 - landmarkReveal * 0.88;
+      if (pinAlpha > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = pinAlpha;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+        ctx.shadowBlur = isSelected ? 10 : 5;
+        ctx.shadowOffsetY = 1.5;
 
-      ctx.beginPath();
-      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-      ctx.fillStyle = isSelected ? catColor : palette.markerBg;
-      ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? catColor : palette.markerBg;
+        ctx.fill();
 
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = isSelected ? '#fff8eb' : catColor;
-      ctx.lineWidth = isSelected ? 2.4 : 1.9;
-      ctx.stroke();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = isSelected ? '#fff8eb' : catColor;
+        ctx.lineWidth = isSelected ? 2.4 : 1.9;
+        ctx.stroke();
 
-      // Category glyph inside medallion
-      this.drawCategoryGlyph(
-        ctx,
-        loc.category,
-        sx,
-        sy,
-        radius * 0.52,
-        isSelected ? '#fff8eb' : catColor
-      );
-      ctx.restore();
+        // Category glyph inside medallion
+        this.drawCategoryGlyph(
+          ctx,
+          loc.category,
+          sx,
+          sy,
+          radius * 0.52,
+          isSelected ? '#fff8eb' : catColor
+        );
+        ctx.restore();
+      }
 
-      // Crisp calligraphy label
+      // Crisp calligraphy label (shifts neatly below miniature architecture when zoomed close)
       if (allowedLabelIds.has(loc.id)) {
         const label = getDisplayNameForEra(loc, this.era);
         const fontSize = isSelected ? 14.5 : loc.tier === 1 ? 13.5 : 12;
+        const labelOffsetY = radius + 6 + landmarkReveal * Math.min(28, zoom * 5.6);
         ctx.save();
         ctx.font = `${loc.tier === 1 || isSelected || isHovered ? '600' : '500'} ${fontSize}px "EB Garamond", Georgia, serif`;
         ctx.textAlign = 'center';
@@ -874,9 +981,9 @@ export class Map2DRenderer implements MapRenderer {
         ctx.lineJoin = 'round';
         ctx.strokeStyle = palette.labelHalo;
         ctx.lineWidth = 3.8;
-        ctx.strokeText(label, sx, sy + radius + 4);
+        ctx.strokeText(label, sx, sy + labelOffsetY);
         ctx.fillStyle = isSelected ? catColor : palette.labelText;
-        ctx.fillText(label, sx, sy + radius + 4);
+        ctx.fillText(label, sx, sy + labelOffsetY);
         ctx.restore();
       }
     }

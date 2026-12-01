@@ -157,10 +157,58 @@ function sampleReliefPixels(
   const img = sctx.createImageData(width, height);
   const data = img.data;
 
-  // Northwest sun illumination vector for crisp cartographic relief
-  const lx = -0.66;
-  const ly = -0.56;
-  const lz = 0.5;
+  // Precompute a fast shallow-water coastal distance field (in grid cells) for turquoise coastal shelves!
+  const coastDist = new Uint8Array(width * height);
+  coastDist.fill(255);
+  for (let gy = 0; gy < height; gy++) {
+    for (let gx = 0; gx < width; gx++) {
+      const idx = gy * width + gx;
+      if (elevations[idx] > 0) coastDist[idx] = 0;
+    }
+  }
+  // Two-pass chamfer distance transform (fast O(W*H))
+  for (let gy = 1; gy < height - 1; gy++) {
+    for (let gx = 1; gx < width - 1; gx++) {
+      const idx = gy * width + gx;
+      let d = coastDist[idx];
+      if (d === 0) continue;
+      d = Math.min(d, coastDist[idx - 1] + 2, coastDist[idx - width] + 2, coastDist[idx - width - 1] + 3);
+      coastDist[idx] = d;
+    }
+  }
+  for (let gy = height - 2; gy >= 1; gy--) {
+    for (let gx = width - 2; gx >= 1; gx--) {
+      const idx = gy * width + gx;
+      let d = coastDist[idx];
+      if (d === 0) continue;
+      d = Math.min(d, coastDist[idx + 1] + 2, coastDist[idx + width] + 2, coastDist[idx + width + 1] + 3);
+      coastDist[idx] = d;
+    }
+  }
+
+  // Precompute forest canopy masks for lush natural Relief woodlands
+  const activeForests = BIOMES.filter(
+    (b) =>
+      (b.type === 'forest' || b.type === 'dark-forest' || b.type === 'golden-forest') &&
+      (b.eraOnly === undefined || (isSecondAge ? b.eraOnly === 'second-age' : b.eraOnly === 'third-age'))
+  ).map((b) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of b.points) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    return { biome: b, minX: minX - 24, minY: minY - 24, maxX: maxX + 24, maxY: maxY + 24 };
+  });
+
+  // Warm golden NW sunlight direction
+  const lx = -0.68;
+  const ly = -0.54;
+  const lz = 0.49;
 
   for (let gy = 0; gy < height; gy++) {
     const wy = (gy / height) * WORLD_HEIGHT;
@@ -171,67 +219,132 @@ function sampleReliefPixels(
       const pIdx = idx * 4;
 
       if (h <= 0) {
-        const depth = Math.min(1, Math.max(0, -h / 0.85));
-        const r = Math.round(78 * (1 - depth) + 22 * depth);
-        const g = Math.round(132 * (1 - depth) + 52 * depth);
-        const b = Math.round(156 * (1 - depth) + 80 * depth);
-        data[pIdx] = r;
-        data[pIdx + 1] = g;
-        data[pIdx + 2] = b;
+        // Luminous turquoise shallow shelf blending smoothly into deep sapphire Belegaer
+        const cd = coastDist[idx];
+        const shallow = Math.exp(-(cd * cd) / 220);
+        const midShelf = Math.exp(-(cd * cd) / 2400);
+        const swell = fbmNoise(wx * 0.012, wy * 0.012, 3);
+        const depth = clamp01(-h / 0.85);
+
+        let r = 18 + (1 - depth) * 18 + midShelf * 28 + shallow * 54 + swell * 8;
+        let g = 50 + (1 - depth) * 32 + midShelf * 52 + shallow * 76 + swell * 12;
+        let b = 78 + (1 - depth) * 34 + midShelf * 52 + shallow * 58 + swell * 10;
+
+        // Delicate bright shoreline foam kiss right at the water's edge
+        if (cd <= 3) {
+          const foam = (4 - cd) / 4;
+          r = r + (222 - r) * foam * 0.45;
+          g = g + (244 - g) * foam * 0.45;
+          b = b + (248 - b) * foam * 0.45;
+        }
+
+        data[pIdx] = Math.min(255, Math.max(0, Math.round(r)));
+        data[pIdx + 1] = Math.min(255, Math.max(0, Math.round(g)));
+        data[pIdx + 2] = Math.min(255, Math.max(0, Math.round(b)));
         data[pIdx + 3] = 255;
         continue;
       }
 
-      const dzdx = slopes[idx * 2] * 10.5;
-      const dzdy = slopes[idx * 2 + 1] * 10.5;
+      // High-contrast 3D-sculpted physical hillshade + subtle micro-crag grain
+      const micro = (fbmNoise(wx * 0.09, wy * 0.09, 2) - 0.5) * 0.09;
+      const dzdx = slopes[idx * 2] * 13.5 + micro * 0.25;
+      const dzdy = slopes[idx * 2 + 1] * 13.5 + micro * 0.25;
       const invLen = 1 / Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1);
       const nx = -dzdx * invLen;
       const ny = -dzdy * invLen;
       const nz = invLen;
-      const shade = Math.max(0.42, Math.min(1.25, 0.72 + (nx * lx + ny * ly + nz * lz) * 0.65));
+      const dot = nx * lx + ny * ly + nz * lz;
 
-      const climateNoise = (fbmNoise(wx * 0.005, wy * 0.005, 3) - 0.5) * 160;
-      const northFrost = 1 - smoothstep(95, 250, wy + climateNoise * 0.55);
-      const southArid = smoothstep(1180, 1460, wy + climateNoise * 0.7);
+      // Warm sunlight on NW-facing slopes, cool atmospheric shadow on SE-facing slopes
+      const sunBoost = Math.max(0, dot - 0.35) * 0.42;
+      const shadowDepth = Math.max(0, 0.45 - dot) * 0.65;
+      const shade = Math.max(0.46, Math.min(1.26, 0.78 + dot * 0.52));
+
+      const climateNoise = (fbmNoise(wx * 0.005, wy * 0.005, 3) - 0.5) * 165;
+      const northFrost = 1 - smoothstep(90, 245, wy + climateNoise * 0.55);
+      const southArid = smoothstep(1190, 1460, wy + climateNoise * 0.72);
       const eastSteppe = smoothstep(1720, 2180, wx + climateNoise * 0.85);
+      const slopeSteepness = clamp01(Math.hypot(slopes[idx * 2], slopes[idx * 2 + 1]) * 18);
 
       let r: number;
       let g: number;
       let b: number;
 
-      if (h > 0.66) {
-        const t = smoothstep(0.66, 0.88, h);
-        r = 164 + (242 - 164) * t;
-        g = 156 + (246 - 156) * t;
-        b = 146 + (248 - 146) * t;
-      } else if (h > 0.36) {
-        const t = smoothstep(0.36, 0.66, h);
-        r = 136 + (164 - 136) * t;
-        g = 148 + (156 - 148) * t;
-        b = 104 + (146 - 104) * t;
+      if (h > 0.6) {
+        // High alpine snowpack with exposed dark granite cliffs on steep slopes!
+        const snowCover = smoothstep(0.58, 0.76, h - slopeSteepness * 0.14 + micro * 0.4);
+        const rockR = 132 + micro * 40;
+        const rockG = 128 + micro * 38;
+        const rockB = 122 + micro * 34;
+        r = rockR + (246 - rockR) * snowCover;
+        g = rockG + (250 - rockG) * snowCover;
+        b = rockB + (254 - rockB) * snowCover;
+      } else if (h > 0.34) {
+        // Alpine rocky highlands & heather slopes
+        const t = smoothstep(0.34, 0.6, h);
+        r = 122 + (146 - 122) * t + micro * 32;
+        g = 138 + (136 - 138) * t + micro * 28;
+        b = 88 + (120 - 88) * t + micro * 24;
       } else {
-        // Lush temperate green blending smoothly into northern frost, eastern steppes, and southern Harad dunes
-        r = 124 + h * 58 + southArid * 76 + eastSteppe * 52 + northFrost * 86;
-        g = 150 + h * 26 + southArid * 22 + eastSteppe * 18 + northFrost * 68;
-        b = 98 + h * 18 - southArid * 18 - eastSteppe * 14 + northFrost * 116;
+        // Lush living emerald lowlands, sunlit Shire meadows, golden Rohan steppes, Harad dunes
+        const meadowVar = fbmNoise(wx * 0.025, wy * 0.025, 3);
+        r = 104 + meadowVar * 32 + h * 48 + southArid * 88 + eastSteppe * 58 + northFrost * 96;
+        g = 142 + meadowVar * 26 + h * 18 + southArid * 26 + eastSteppe * 20 + northFrost * 74;
+        b = 78 + meadowVar * 16 + h * 16 - southArid * 16 - eastSteppe * 12 + northFrost * 124;
       }
 
-      // Organic Mordor volcanic ash basin blend (smooth ellipse + noise — NO rectangular edge!)
-      if (!isSecondAge) {
-        const mdx = (wx - 1742) / 165;
-        const mdy = (wy - 1054) / 118;
-        const mDist = Math.sqrt(mdx * mdx + mdy * mdy) + (fbmNoise(wx * 0.015, wy * 0.015, 2) - 0.5) * 0.25;
-        const mordorMask = 1 - smoothstep(0.62, 1.15, mDist);
-        if (mordorMask > 0.01) {
-          r = r * (1 - mordorMask * 0.68) + 66 * (mordorMask * 0.68);
-          g = g * (1 - mordorMask * 0.68) + 56 * (mordorMask * 0.68);
-          b = b * (1 - mordorMask * 0.68) + 52 * (mordorMask * 0.68);
+      // Bake textured sunlit forest canopies organically into the relief pixels!
+      if (h < 0.56) {
+        const fwX = wx + (fbmNoise(wx * 0.018, wy * 0.018, 2) - 0.5) * 18;
+        const fwY = wy + (fbmNoise(wx * 0.018 + 9.4, wy * 0.018 + 3.7, 2) - 0.5) * 18;
+        for (let fi = 0; fi < activeForests.length; fi++) {
+          const af = activeForests[fi];
+          if (wx < af.minX || wx > af.maxX || wy < af.minY || wy > af.maxY) continue;
+          if (pointInPolygon(fwX, fwY, af.biome.points)) {
+            const canopyBump = fbmNoise(wx * 0.14, wy * 0.14, 3);
+            if (af.biome.type === 'golden-forest') {
+              // Shimmering golden mallorn canopy of Lothlórien
+              r = r * 0.25 + (192 + canopyBump * 54) * 0.75;
+              g = g * 0.25 + (148 + canopyBump * 44) * 0.75;
+              b = b * 0.25 + (42 + canopyBump * 24) * 0.75;
+            } else if (af.biome.type === 'dark-forest') {
+              // Dense ancient brooding Mirkwood canopy
+              r = r * 0.22 + (28 + canopyBump * 30) * 0.78;
+              g = g * 0.22 + (58 + canopyBump * 38) * 0.78;
+              b = b * 0.22 + (36 + canopyBump * 24) * 0.78;
+            } else {
+              // Lush sunlit Fangorn / Old Forest / Ithilien / Trollshaws woodlands
+              r = r * 0.28 + (48 + canopyBump * 36) * 0.72;
+              g = g * 0.28 + (94 + canopyBump * 44) * 0.72;
+              b = b * 0.28 + (42 + canopyBump * 24) * 0.72;
+            }
+            break;
+          }
         }
       }
 
-      data[pIdx] = Math.min(255, Math.max(0, Math.round(r * shade)));
-      data[pIdx + 1] = Math.min(255, Math.max(0, Math.round(g * shade)));
-      data[pIdx + 2] = Math.min(255, Math.max(0, Math.round(b * shade)));
+      // Organic Mordor volcanic ash basin & obsidian crust in Third Age
+      if (!isSecondAge) {
+        const mdx = (wx - 1742) / 165;
+        const mdy = (wy - 1054) / 118;
+        const mDist = Math.sqrt(mdx * mdx + mdy * mdy) + (fbmNoise(wx * 0.015, wy * 0.015, 2) - 0.5) * 0.24;
+        const mordorMask = 1 - smoothstep(0.62, 1.15, mDist);
+        if (mordorMask > 0.01) {
+          const ash = 0.72 * mordorMask;
+          r = r * (1 - ash) + (56 + micro * 25) * ash;
+          g = g * (1 - ash) + (48 + micro * 22) * ash;
+          b = b * (1 - ash) + (46 + micro * 22) * ash;
+        }
+      }
+
+      // Apply warm sunlit highlights & cool shadowed valley atmosphere
+      const finalR = r * shade + sunBoost * 24 - shadowDepth * 14;
+      const finalG = g * shade + sunBoost * 16 - shadowDepth * 6;
+      const finalB = b * shade - sunBoost * 6 + shadowDepth * 16;
+
+      data[pIdx] = Math.min(255, Math.max(0, Math.round(finalR)));
+      data[pIdx + 1] = Math.min(255, Math.max(0, Math.round(finalG)));
+      data[pIdx + 2] = Math.min(255, Math.max(0, Math.round(finalB)));
       data[pIdx + 3] = 255;
     }
   }
@@ -242,6 +355,10 @@ function sampleReliefPixels(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(smallCanvas, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   ctx.restore();
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
 }
 
 function drawAgedParchmentTexture(ctx: CanvasRenderingContext2D, palette: MapThemePalette): void {
@@ -983,11 +1100,19 @@ export function getBakedTerrainCanvas(themeId: MapThemeId, era: EraId): HTMLCanv
     ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   }
 
-  // 2. Compass Rose, rhumb lines, and Tolkien sea wave hatches
-  drawCompassRose(ctx, 275, 925, palette);
-  drawOceanWaveHatches(ctx, palette, isSecondAge);
+  if (!palette.useReliefPixels) {
+    // 2. Compass Rose, rhumb lines, and Tolkien sea wave hatches (Parchment & Dark Atlas)
+    drawCompassRose(ctx, 275, 925, palette);
+    drawOceanWaveHatches(ctx, palette, isSecondAge);
+  } else {
+    // Subtle translucent compass watermark in Belegaer for Relief
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    drawCompassRose(ctx, 275, 925, palette);
+    ctx.restore();
+  }
 
-  // 3. Concentric Tolkien shoreline wave ripples (ONLY along true western coastline & islands!)
+  // 3. Concentric Tolkien shoreline wave ripples (Parchment & Dark Atlas; Relief uses real turquoise coastal shelf + live surf!)
   const drawOpenCoastRipples = (pts: readonly Point2D[]) => {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -1025,16 +1150,16 @@ export function getBakedTerrainCanvas(themeId: MapThemeId, era: EraId): HTMLCanv
   }));
   const craggyNumenor = subdivideClosedPolygon(NUMENOR_POLYGON, 0.14, 1, 999);
 
-  drawOpenCoastRipples(CRAGGY_WEST_COAST);
-  for (const isl of craggyIslands) {
-    drawClosedCoastRipples(isl.pts);
-  }
-  if (isSecondAge) {
-    drawClosedCoastRipples(craggyNumenor);
-  }
-
-  // 4. Fill Landmasses (Parchment & Dark Atlas; Relief already has shaded pixel terrain)
   if (!palette.useReliefPixels) {
+    drawOpenCoastRipples(CRAGGY_WEST_COAST);
+    for (const isl of craggyIslands) {
+      drawClosedCoastRipples(isl.pts);
+    }
+    if (isSecondAge) {
+      drawClosedCoastRipples(craggyNumenor);
+    }
+
+    // 4. Fill Landmasses (Parchment & Dark Atlas)
     const fillLand = (pts: readonly Point2D[]) => {
       ctx.save();
       traceClosedPath(ctx, pts);
@@ -1060,48 +1185,78 @@ export function getBakedTerrainCanvas(themeId: MapThemeId, era: EraId): HTMLCanv
   traceClosedPath(ctx, CRAGGY_CONTINENT_FILL);
   ctx.clip();
 
-  for (const biome of BIOMES) {
-    if (biome.eraOnly === 'second-age' && !isSecondAge) continue;
-    if (biome.eraOnly === 'third-age' && isSecondAge) continue;
-    drawBiomeOverlay(ctx, biome, palette, rng);
+  if (!palette.useReliefPixels) {
+    for (const biome of BIOMES) {
+      if (biome.eraOnly === 'second-age' && !isSecondAge) continue;
+      if (biome.eraOnly === 'third-age' && isSecondAge) continue;
+      drawBiomeOverlay(ctx, biome, palette, rng);
+    }
+  } else {
+    // In Relief mode, only softly tint the Dead Marshes bog (forests & biomes are baked naturally into relief pixels!)
+    for (const biome of BIOMES) {
+      if (biome.type === 'marsh') {
+        drawBiomeOverlay(ctx, biome, palette, rng);
+      }
+    }
   }
 
-  // Subtle volcanic ember glow around Mount Doom in Third Age
+  // Volcanic ember glow around Mount Doom in Third Age
   if (!isSecondAge) {
-    const glow = ctx.createRadialGradient(1664, 1016, 4, 1664, 1016, 72);
+    const glow = ctx.createRadialGradient(1664, 1016, 4, 1664, 1016, 76);
     glow.addColorStop(0, palette.volcanoGlow);
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(1664, 1016, 72, 0, Math.PI * 2);
+    ctx.arc(1664, 1016, 76, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // 6. Inland Seas & Lakes
+  // 6. Inland Seas & Lakes (smooth vector shores in ALL modes so 5x zoom stays razor-sharp!)
   for (let i = 0; i < WATER_BODIES.length; i++) {
     const body = WATER_BODIES[i];
     const pts = subdivideClosedPolygon(body.points, 0.14, 2, 1200 + i * 53);
     ctx.save();
     traceClosedPath(ctx, pts);
-    ctx.fillStyle = palette.seaBase;
-    ctx.fill();
-    ctx.strokeStyle = palette.coastStroke;
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
+    if (palette.useReliefPixels) {
+      // Soft turquoise shallow rim + deep inland sea center
+      let cx = 0;
+      let cy = 0;
+      for (const [x, y] of pts) {
+        cx += x;
+        cy += y;
+      }
+      cx /= pts.length;
+      cy /= pts.length;
+      const lakeGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 78);
+      lakeGrad.addColorStop(0, '#1e4e6e');
+      lakeGrad.addColorStop(0.7, '#2f6d8c');
+      lakeGrad.addColorStop(1, '#5ba0b4');
+      ctx.fillStyle = lakeGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(218, 244, 248, 0.35)';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = palette.seaBase;
+      ctx.fill();
+      ctx.strokeStyle = palette.coastStroke;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  // 7. Rivers
+  // 7. Rivers (crisp glowing waterways with soft valley bank shading in Relief)
   for (const river of RIVERS) {
     ctx.save();
     traceSmoothPolyline(ctx, river.points);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = palette.riverGlow;
-    ctx.lineWidth = river.widthEnd + 2.6;
+    ctx.strokeStyle = palette.useReliefPixels ? 'rgba(28, 72, 92, 0.42)' : palette.riverGlow;
+    ctx.lineWidth = river.widthEnd + (palette.useReliefPixels ? 3.2 : 2.6);
     ctx.stroke();
 
-    ctx.strokeStyle = palette.riverStroke;
+    ctx.strokeStyle = palette.useReliefPixels ? '#469bc2' : palette.riverStroke;
     ctx.lineWidth = (river.widthStart + river.widthEnd) * 0.48;
     ctx.stroke();
     ctx.restore();
@@ -1110,18 +1265,18 @@ export function getBakedTerrainCanvas(themeId: MapThemeId, era: EraId): HTMLCanv
   // 8. Canonical Roads
   drawRoads(ctx, palette);
 
-  // 9. Rolling Hill Ranges (Weather Hills, Barrow-downs, Downs, Brown Lands)
-  drawHillRanges(ctx, HILL_RANGES, palette);
-
-  // 10. Hand-inked Mountain Chains
-  for (const spine of MOUNTAIN_SPINES) {
-    drawMountainRange(ctx, spine, palette, rng);
+  // 9 & 10. Hand-inked Hills & Mountain Chains (Parchment & Dark Atlas only; Relief uses sculpted 3D-lit alpine heightmap!)
+  if (!palette.useReliefPixels) {
+    drawHillRanges(ctx, HILL_RANGES, palette);
+    for (const spine of MOUNTAIN_SPINES) {
+      drawMountainRange(ctx, spine, palette, rng);
+    }
   }
 
   ctx.restore(); // end continent clip
 
-  // Meneltarma peak on Númenor in Second Age
-  if (isSecondAge) {
+  // Meneltarma peak on Númenor in Second Age (Parchment & Dark Atlas)
+  if (isSecondAge && !palette.useReliefPixels) {
     drawMountainRange(
       ctx,
       {
@@ -1140,36 +1295,40 @@ export function getBakedTerrainCanvas(themeId: MapThemeId, era: EraId): HTMLCanv
     );
   }
 
-  // 11. Crisp Inked Coastlines (ONLY stroke true western shoreline & islands — NEVER eastern/top/bottom canvas edges!)
-  ctx.save();
-  traceOpenPath(ctx, CRAGGY_WEST_COAST);
-  ctx.strokeStyle = palette.coastStroke;
-  ctx.lineWidth = palette.useReliefPixels ? 1.5 : 1.9;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-
-  for (const isl of craggyIslands) {
-    traceClosedPath(ctx, isl.pts);
-    ctx.lineWidth = 1.35;
+  // 11. Crisp Inked Coastlines (Parchment & Dark Atlas only; Relief uses organic heightmap shore + turquoise shelf)
+  if (!palette.useReliefPixels) {
+    ctx.save();
+    traceOpenPath(ctx, CRAGGY_WEST_COAST);
+    ctx.strokeStyle = palette.coastStroke;
+    ctx.lineWidth = 1.9;
+    ctx.lineJoin = 'round';
     ctx.stroke();
+
+    for (const isl of craggyIslands) {
+      traceClosedPath(ctx, isl.pts);
+      ctx.lineWidth = 1.35;
+      ctx.stroke();
+    }
+
+    if (isSecondAge) {
+      traceClosedPath(ctx, craggyNumenor);
+      ctx.lineWidth = 1.75;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
-  if (isSecondAge) {
-    traceClosedPath(ctx, craggyNumenor);
-    ctx.lineWidth = 1.75;
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // 12. Third Age Decorative Cartouche in the Southwest Great Sea
-  if (!isSecondAge) {
+  // 12. Third Age Decorative Cartouche (Parchment & Dark Atlas)
+  if (!isSecondAge && !palette.useReliefPixels) {
     drawCartouche(ctx, palette);
   }
 
-  // 13. Region Calligraphy
-  drawRegionCalligraphy(ctx, palette, era);
+  // 13. Region Calligraphy (baked for Parchment/Dark Atlas; drawn razor-sharp in screen-space for Relief!)
+  if (!palette.useReliefPixels) {
+    drawRegionCalligraphy(ctx, palette, era);
+  }
 
-  // 14. Aged Parchment Mottling, Paper Grain & Antique Vignette
+  // 14. Aged Parchment Mottling, Paper Grain & Subtle Vignette
   if (!palette.useReliefPixels) {
     drawAgedParchmentTexture(ctx, palette);
   }
@@ -1188,15 +1347,17 @@ export function getBakedTerrainCanvas(themeId: MapThemeId, era: EraId): HTMLCanv
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-  // Ornate antique border frame along the map edge
-  ctx.save();
-  ctx.strokeStyle = palette.coastStroke;
-  ctx.globalAlpha = 0.32;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(14, 14, WORLD_WIDTH - 28, WORLD_HEIGHT - 28);
-  ctx.lineWidth = 0.9;
-  ctx.strokeRect(22, 22, WORLD_WIDTH - 44, WORLD_HEIGHT - 44);
-  ctx.restore();
+  // Ornate antique border frame for Parchment & Dark Atlas only
+  if (!palette.useReliefPixels) {
+    ctx.save();
+    ctx.strokeStyle = palette.coastStroke;
+    ctx.globalAlpha = 0.32;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(14, 14, WORLD_WIDTH - 28, WORLD_HEIGHT - 28);
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(22, 22, WORLD_WIDTH - 44, WORLD_HEIGHT - 44);
+    ctx.restore();
+  }
 
   bakedCache.set(cacheKey, canvas);
   return canvas;

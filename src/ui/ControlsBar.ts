@@ -241,7 +241,7 @@ export class ControlsBar {
   }
 
   public renderThemeSwitcher(activeTheme: MapThemeId): void {
-    const themes: MapThemeId[] = ['parchment', 'relief', 'dark-atlas'];
+    const themes: MapThemeId[] = ['relief', 'parchment', 'dark-atlas'];
     this.themeSwitcherEl.innerHTML = themes
       .map(
         (id) => `
@@ -262,6 +262,15 @@ export class ControlsBar {
         if (id) this.callbacks.onSelectTheme(id);
       });
     });
+  }
+
+  public updateTelemetry(biome: string, elevText: string, zoom: number): void {
+    const biomeEl = document.getElementById('telemetry-biome');
+    const elevEl = document.getElementById('telemetry-elev');
+    const zoomEl = document.getElementById('telemetry-zoom');
+    if (biomeEl) biomeEl.textContent = biome;
+    if (elevEl) elevEl.textContent = elevText;
+    if (zoomEl) zoomEl.textContent = `${zoom.toFixed(1)}×`;
   }
 
   public renderCategoryFilters(activeCategories: ReadonlySet<LocationCategory>, themeId: MapThemeId): void {

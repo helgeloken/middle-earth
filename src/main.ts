@@ -4,6 +4,7 @@ import './styles/app.css';
 import { JOURNEYS } from './data/journeys';
 import { LOCATIONS, LOCATIONS_BY_ID } from './data/locations';
 import { Map2DRenderer, sampleJourneyProgress } from './renderers/map2d/Map2DRenderer';
+import { sampleTerrainInfo } from './terrain/heightmap';
 import {
   EraId,
   Journey,
@@ -44,14 +45,14 @@ function readInitialHash(): { theme: MapThemeId; locId: string | null } {
   const theme: MapThemeId =
     rawTheme === 'relief' || rawTheme === 'dark-atlas' || rawTheme === 'parchment'
       ? rawTheme
-      : 'parchment';
+      : 'relief';
   const locId = params.get('loc');
   return { theme, locId };
 }
 
 function writeHash(theme: MapThemeId, locId: string | null): void {
   const params = new URLSearchParams();
-  if (theme !== 'parchment') params.set('theme', theme);
+  if (theme !== 'relief') params.set('theme', theme);
   if (locId) params.set('loc', locId);
   const next = params.toString();
   const target = next ? `#${next}` : window.location.pathname + window.location.search;
@@ -124,6 +125,8 @@ function bootstrap(): void {
   };
 
   let controls: ControlsBar | null = null;
+  let lastTelemetryBiome = 'Middle-earth';
+  let lastTelemetryElev = 'Zoom in for landmarks & detail';
 
   const renderer = new Map2DRenderer(
     viewportEl,
@@ -147,6 +150,22 @@ function bootstrap(): void {
       },
       onCameraChange: (cam) => {
         controls?.updateScaleBar(cam.zoom);
+        controls?.updateTelemetry(lastTelemetryBiome, lastTelemetryElev, cam.zoom);
+      },
+      onCursorTerrainChange: (worldCoords) => {
+        const zoom = renderer.getCameraState().zoom;
+        if (!worldCoords) {
+          lastTelemetryBiome = 'Middle-earth';
+          lastTelemetryElev = zoom < 1.6 ? 'Zoom in for landmarks & detail' : 'Explore the Third Age';
+          controls?.updateTelemetry(lastTelemetryBiome, lastTelemetryElev, zoom);
+          return;
+        }
+        const info = sampleTerrainInfo(worldCoords[0], worldCoords[1], state.era);
+        lastTelemetryBiome = info.terrainLabel;
+        lastTelemetryElev = info.isWater
+          ? 'Sea Level'
+          : `${info.elevationFt.toLocaleString()} ft`;
+        controls?.updateTelemetry(lastTelemetryBiome, lastTelemetryElev, zoom);
       },
       onRulerAddPoint: (point) => {
         state.rulerPoints = [...state.rulerPoints, point];
@@ -306,6 +325,7 @@ function bootstrap(): void {
   }
 
   function selectLocation(loc: Location | null, shouldFly: boolean): void {
+    tooltipEl.hidden = true;
     state.selectedLocationId = loc?.id ?? null;
     renderer.setSelectedLocation(state.selectedLocationId);
     loreDrawer.render(loc, state.era);
@@ -319,7 +339,7 @@ function bootstrap(): void {
         journeysBtn.setAttribute('aria-pressed', 'false');
       }
       if (shouldFly) {
-        renderer.flyTo(loc.coords, Math.max(renderer.getCameraState().zoom, 1.8));
+        renderer.flyTo(loc.coords, Math.max(renderer.getCameraState().zoom, 2.65));
       }
     }
   }

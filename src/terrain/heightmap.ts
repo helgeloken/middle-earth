@@ -1,4 +1,5 @@
 import {
+  BIOMES,
   ISLAND_POLYGONS,
   MAIN_CONTINENT_POLYGON,
   MOUNTAIN_SPINES,
@@ -14,8 +15,8 @@ import {
   WORLD_WIDTH,
 } from '../types/world';
 
-const DEFAULT_GRID_W = 600;
-const DEFAULT_GRID_H = 400;
+const DEFAULT_GRID_W = 960;
+const DEFAULT_GRID_H = 640;
 
 /** Fast deterministic 2D value noise for organic coastal/terrain variation */
 function hash2(ix: number, iy: number): number {
@@ -54,7 +55,7 @@ export function fbmNoise(x: number, y: number, octaves = 4): number {
   return value / norm;
 }
 
-/** Sharp ridged multifractal noise for realistic jagged mountain ridges & valleys */
+/** Sharp ridged multifractal noise for realistic jagged alpine mountain ridges & valleys */
 export function ridgedNoise(x: number, y: number, octaves = 4): number {
   let value = 0;
   let amp = 0.52;
@@ -64,11 +65,11 @@ export function ridgedNoise(x: number, y: number, octaves = 4): number {
   for (let i = 0; i < octaves; i++) {
     let signal = 1 - Math.abs(smoothNoise(x * freq, y * freq) * 2 - 1);
     signal *= signal * weight;
-    weight = Math.max(0.25, Math.min(1, signal * 1.6));
+    weight = Math.max(0.22, Math.min(1, signal * 1.65));
     value += signal * amp;
     norm += amp;
     amp *= 0.48;
-    freq *= 2.1;
+    freq *= 2.12;
   }
   return value / norm;
 }
@@ -119,8 +120,8 @@ export function isSecondAgeGeography(era: EraId): boolean {
 }
 
 /**
- * Generates (and caches) a deterministic Middle-earth ridged-multifractal heightmap ready for
- * both high-craft 2D relief hillshading and Phase 2 Three.js 3D displaced terrain meshes.
+ * Generates (and caches) a high-definition 960x640 deterministic Middle-earth ridged-multifractal
+ * heightmap ready for both living 2D relief shading and Phase 2 Three.js 3D displaced terrain meshes.
  */
 export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAULT_GRID_H): HeightmapData {
   const geoKey: 'second-age' | 'third-age' = isSecondAgeGeography(era) ? 'second-age' : 'third-age';
@@ -162,19 +163,19 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
       if (x > maxX) maxX = x;
       if (y > maxY) maxY = y;
     }
-    const pad = 26;
+    const pad = 24;
     return { river, minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
   });
 
+  // Precompute approximate coastline distance for ocean shelf turquoise shallow glow
   for (let gy = 0; gy < height; gy++) {
     const wy = (gy + 0.5) * cellH;
     for (let gx = 0; gx < width; gx++) {
       const wx = (gx + 0.5) * cellW;
       const idx = gy * width + gx;
 
-      // Subtle domain warp for organic fjord/bay edges in heightmap
-      const warpX = (fbmNoise(wx * 0.016, wy * 0.016, 3) - 0.5) * 14;
-      const warpY = (fbmNoise(wx * 0.016 + 31.7, wy * 0.016 + 14.2, 3) - 0.5) * 14;
+      const warpX = (fbmNoise(wx * 0.015, wy * 0.015, 3) - 0.5) * 14;
+      const warpY = (fbmNoise(wx * 0.015 + 31.7, wy * 0.015 + 14.2, 3) - 0.5) * 14;
       const swx = wx + warpX;
       const swy = wy + warpY;
 
@@ -207,16 +208,14 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
       }
 
       if (!isLand) {
-        // Pure deep ocean bathymetry (no ghost Númenor cutout in Third Age)
         const n = fbmNoise(wx * 0.006, wy * 0.006, 3);
-        elevations[idx] = -0.32 - n * 0.52;
+        elevations[idx] = -0.26 - n * 0.56;
         continue;
       }
 
-      // Rolling lowlands & gentle hills
       const macroNoise = fbmNoise(wx * 0.0045, wy * 0.0045, 4);
-      const midNoise = fbmNoise(wx * 0.018 + 11.2, wy * 0.018 + 7.4, 3);
-      let h = 0.07 + macroNoise * 0.14 + (midNoise - 0.5) * 0.06;
+      const midNoise = fbmNoise(wx * 0.022 + 11.2, wy * 0.022 + 7.4, 3);
+      let h = 0.065 + macroNoise * 0.135 + (midNoise - 0.5) * 0.055;
 
       if (isNumenor) {
         const dx = wx - 224;
@@ -224,40 +223,38 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
         const dist = Math.sqrt(dx * dx + dy * dy);
         if (dist < 62) {
           const t = 1 - dist / 62;
-          const ridge = ridgedNoise(wx * 0.03, wy * 0.03, 3);
+          const ridge = ridgedNoise(wx * 0.035, wy * 0.035, 3);
           h = Math.max(h, 0.14 + t * t * 0.72 * (0.7 + ridge * 0.45));
         }
       } else {
-        // Domain-warped ridged mountain chains (craggy spurs instead of straight sausages)
-        const mWarpX = (fbmNoise(wx * 0.012 + 5.1, wy * 0.012 + 2.3, 3) - 0.5) * 26;
-        const mWarpY = (fbmNoise(wx * 0.012 + 19.7, wy * 0.012 + 8.9, 3) - 0.5) * 26;
-        const rNoise = ridgedNoise(wx * 0.022, wy * 0.022, 4);
+        const mWarpX = (fbmNoise(wx * 0.013 + 5.1, wy * 0.013 + 2.3, 3) - 0.5) * 24;
+        const mWarpY = (fbmNoise(wx * 0.013 + 19.7, wy * 0.013 + 8.9, 3) - 0.5) * 24;
+        const rNoise = ridgedNoise(wx * 0.026, wy * 0.026, 4);
 
         for (const sb of spineBounds) {
           if (wx < sb.minX || wx > sb.maxX || wy < sb.minY || wy > sb.maxY) continue;
           const dist = distToPolyline(wx + mWarpX, wy + mWarpY, sb.spine.points);
-          const normDist = dist / (sb.spine.spread * 1.45);
+          const normDist = dist / (sb.spine.spread * 1.42);
           if (normDist < 2.2) {
-            const envelope = Math.exp(-normDist * normDist * 1.25);
-            const crag = envelope * sb.spine.peakHeight * (0.45 + 0.68 * rNoise);
+            const envelope = Math.exp(-normDist * normDist * 1.28);
+            const crag = envelope * sb.spine.peakHeight * (0.54 + 0.58 * rNoise);
             if (crag > h) {
-              h = Math.max(h, h * 0.25 + crag * 0.92);
+              h = Math.max(h, h * 0.22 + crag * 0.94);
             }
           }
         }
 
-        // River valley carving
         for (const rb of riverBounds) {
           if (wx < rb.minX || wx > rb.maxX || wy < rb.minY || wy > rb.maxY) continue;
           const dist = distToPolyline(wx, wy, rb.river.points);
-          if (dist < 16) {
-            const carve = (1 - dist / 16) * 0.08;
-            h = Math.max(0.025, h - carve);
+          if (dist < 15) {
+            const carve = (1 - dist / 15) * 0.075;
+            h = Math.max(0.02, h - carve);
           }
         }
       }
 
-      elevations[idx] = Math.min(1, Math.max(0.02, h));
+      elevations[idx] = Math.min(1, Math.max(0.018, h));
     }
   }
 
@@ -298,4 +295,60 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
     heightmapCache.set(geoKey, result);
   }
   return result;
+}
+
+export interface TerrainSampleInfo {
+  elevation: number;
+  elevationFt: number;
+  terrainLabel: string;
+  isWater: boolean;
+}
+
+/** Interactive live terrain probe used when hovering anywhere across Middle-earth */
+export function sampleTerrainInfo(worldX: number, worldY: number, era: EraId): TerrainSampleInfo {
+  const hm = getHeightmap(era);
+  const elev = hm.sampleElevation(worldX, worldY);
+  const isSecondAge = isSecondAgeGeography(era);
+
+  if (elev <= 0.005) {
+    for (const body of WATER_BODIES) {
+      if (pointInPolygon(worldX, worldY, body.points)) {
+        return { elevation: elev, elevationFt: 0, terrainLabel: body.name, isWater: true };
+      }
+    }
+    const seaLabel = worldX > 950 && worldY > 1060 ? 'Bay of Belfalas' : 'Belegaer (Great Sea)';
+    return { elevation: elev, elevationFt: 0, terrainLabel: seaLabel, isWater: true };
+  }
+
+  const elevationFt = Math.round(elev * 14800);
+
+  if (elev > 0.68) {
+    return { elevation: elev, elevationFt, terrainLabel: 'Snow-Capped Peaks', isWater: false };
+  }
+  if (elev > 0.42) {
+    return { elevation: elev, elevationFt, terrainLabel: 'Highland Crags', isWater: false };
+  }
+
+  for (const biome of BIOMES) {
+    if (biome.eraOnly === 'second-age' && !isSecondAge) continue;
+    if (biome.eraOnly === 'third-age' && isSecondAge) continue;
+    if (pointInPolygon(worldX, worldY, biome.points)) {
+      return { elevation: elev, elevationFt, terrainLabel: biome.name, isWater: false };
+    }
+  }
+
+  if (worldY < 230) return { elevation: elev, elevationFt, terrainLabel: 'Northern Frost Wastes', isWater: false };
+  if (worldY > 1340) return { elevation: elev, elevationFt, terrainLabel: 'Haradwaith Sunlands', isWater: false };
+  if (worldX > 1860) return { elevation: elev, elevationFt, terrainLabel: 'Eastern Steppes of Rhûn', isWater: false };
+  if (worldX > 1160 && worldX < 1460 && worldY > 820 && worldY < 1010) {
+    return { elevation: elev, elevationFt, terrainLabel: 'Plains of Rohan', isWater: false };
+  }
+  if (worldX > 1200 && worldX < 1540 && worldY >= 1010 && worldY < 1180) {
+    return { elevation: elev, elevationFt, terrainLabel: 'Vales of Gondor', isWater: false };
+  }
+  if (worldX < 1080 && worldY > 340 && worldY < 760) {
+    return { elevation: elev, elevationFt, terrainLabel: 'Rolling Downs of Eriador', isWater: false };
+  }
+
+  return { elevation: elev, elevationFt, terrainLabel: 'Wilderland Plains', isWater: false };
 }

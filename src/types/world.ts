@@ -170,6 +170,7 @@ export interface MapRendererCallbacks {
   onHoverLocation: (location: Location | null, screenX: number, screenY: number) => void;
   onCameraChange: (camera: ViewportCameraState) => void;
   onRulerAddPoint: (point: RulerPoint) => void;
+  onCursorTerrainChange?: (worldCoords: Point2D | null) => void;
   onJourneyMilestone?: (journey: Journey, waypoint: JourneyWaypoint, progress: number) => void;
 }
 
