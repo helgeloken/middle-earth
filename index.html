@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="parchment">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Atlas of Middle-earth — Interactive Map of Arda</title>
+    <meta
+      name="description"
+      content="An interactive cartographic atlas of Middle-earth spanning The Rings of Power (Second Age), The Hobbit, and The Lord of the Rings — complete with Númenor, animated journeys, rich lore, and distance measurement."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cinzel+Decorative:wght@700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232c1f14' stroke='%23c89e52' stroke-width='3'/%3E%3Cpath d='M32 10 L36 28 L54 32 L36 36 L32 54 L28 36 L10 32 L28 28 Z' fill='%23e8c67a'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%232c1f14' stroke='%23e8c67a' stroke-width='2'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <main id="map-viewport" class="map-viewport" aria-label="Interactive Map of Middle-earth"></main>
+
+      <!-- Top-left: Atlas Title, Search & Category Filters -->
+      <header id="atlas-header" class="floating-panel atlas-header">
+        <div class="brand-row">
+          <div class="brand-crest" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="28" height="28">
+              <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.55" />
+              <path d="M18 4 L20.8 15.2 L32 18 L20.8 20.8 L18 32 L15.2 20.8 L4 18 L15.2 15.2 Z" fill="currentColor" />
+              <circle cx="18" cy="18" r="2.6" fill="var(--surface-solid)" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-title">Middle-earth</h1>
+            <p id="era-subtitle" class="brand-subtitle">All Ages of Arda</p>
+          </div>
+          <button
+            id="toggle-filters-btn"
+            class="icon-btn"
+            type="button"
+            title="Filter by category"
+            aria-label="Filter locations by category"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M3 5h14M6 10h8M9 15h2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="9" cy="9" r="5.5" />
+            <path d="M13.5 13.5L17 17" stroke-linecap="round" />
+          </svg>
+          <input
+            id="location-search"
+            type="search"
+            class="search-input"
+            placeholder="Search places or aliases (e.g. Moria)..."
+            autocomplete="off"
+            aria-label="Search Middle-earth locations"
+          />
+          <span id="location-count-badge" class="count-badge" title="Visible locations"></span>
+        </div>
+
+        <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+
+        <div id="category-filters" class="category-filters" hidden></div>
+      </header>
+
+      <!-- Top-center: Era / Story Switcher -->
+      <nav id="era-switcher" class="floating-panel era-switcher" aria-label="Era and Story Filter"></nav>
+
+      <!-- Top-right: Visual Theme, Journeys, Distance Ruler -->
+      <aside id="tool-bar" class="floating-panel tool-bar" aria-label="Map Tools">
+        <div id="theme-switcher" class="theme-switcher" role="group" aria-label="Map Visual Style"></div>
+        <div class="tool-divider" aria-hidden="true"></div>
+        <button id="btn-journeys" class="tool-btn" type="button" aria-pressed="false" title="Toggle Journey Paths">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 15c3-6 5-3 7-7s4-4 7-3" stroke-linecap="round" stroke-dasharray="2.5 2.5" />
+            <circle cx="3" cy="15" r="2" fill="currentColor" />
+            <circle cx="17" cy="5" r="2" fill="currentColor" />
+          </svg>
+          <span>Journeys</span>
+        </button>
+        <button id="btn-ruler" class="tool-btn" type="button" aria-pressed="false" title="Measure Distance & Travel Time">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 14L14 3l3 3L6 17l-3-3z" stroke-linejoin="round" />
+            <path d="M7.5 9.5l1.5 1.5M10.5 6.5l1.5 1.5" stroke-linecap="round" />
+          </svg>
+          <span>Measure</span>
+        </button>
+      </aside>
+
+      <!-- Journeys Panel (Popover) -->
+      <section id="journey-panel" class="floating-panel journey-panel" aria-label="Canonical Journeys" hidden></section>
+
+      <!-- Distance Ruler Banner -->
+      <section id="ruler-banner" class="floating-panel ruler-banner" aria-live="polite" hidden></section>
+
+      <!-- Active Journey Milestone Toast -->
+      <div id="journey-toast" class="floating-panel journey-toast" aria-live="polite" hidden></div>
+
+      <!-- Hover Tooltip -->
+      <div id="map-tooltip" class="map-tooltip" role="tooltip" hidden></div>
+
+      <!-- Bottom-right: Zoom, Reset, Legend & Scale Bar -->
+      <div id="map-controls" class="map-controls">
+        <div id="scale-bar" class="floating-panel scale-bar" aria-label="Map scale">
+          <div class="scale-bar-line"></div>
+          <span id="scale-bar-label" class="scale-bar-label">250 miles</span>
+        </div>
+        <div class="floating-panel zoom-cluster">
+          <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+          <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+          <button id="btn-reset-view" class="zoom-btn" type="button" title="Reset view (0)" aria-label="Reset view">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="10" cy="10" r="6" />
+              <path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button id="btn-legend" class="zoom-btn" type="button" title="Map Legend" aria-label="Toggle map legend" aria-pressed="false">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="5" cy="6" r="1.5" fill="currentColor" />
+              <path d="M9 6h7" stroke-linecap="round" />
+              <circle cx="5" cy="10" r="1.5" fill="currentColor" />
+              <path d="M9 10h7" stroke-linecap="round" />
+              <circle cx="5" cy="14" r="1.5" fill="currentColor" />
+              <path d="M9 14h7" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Map Legend Popover -->
+      <section id="legend-panel" class="floating-panel legend-panel" aria-label="Map Legend" hidden></section>
+
+      <!-- Right-side Slide-over Lore Drawer -->
+      <aside id="lore-drawer" class="floating-panel lore-drawer" aria-label="Location Lore" hidden></aside>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
