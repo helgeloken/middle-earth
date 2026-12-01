@@ -14,8 +14,8 @@ import {
   WORLD_WIDTH,
 } from '../types/world';
 
-const DEFAULT_GRID_W = 480;
-const DEFAULT_GRID_H = 320;
+const DEFAULT_GRID_W = 600;
+const DEFAULT_GRID_H = 400;
 
 /** Fast deterministic 2D value noise for organic coastal/terrain variation */
 function hash2(ix: number, iy: number): number {
@@ -49,7 +49,26 @@ export function fbmNoise(x: number, y: number, octaves = 4): number {
     value += amp * smoothNoise(x * freq, y * freq);
     norm += amp;
     amp *= 0.5;
-    freq *= 2.02;
+    freq *= 2.03;
+  }
+  return value / norm;
+}
+
+/** Sharp ridged multifractal noise for realistic jagged mountain ridges & valleys */
+export function ridgedNoise(x: number, y: number, octaves = 4): number {
+  let value = 0;
+  let amp = 0.52;
+  let freq = 1;
+  let norm = 0;
+  let weight = 1;
+  for (let i = 0; i < octaves; i++) {
+    let signal = 1 - Math.abs(smoothNoise(x * freq, y * freq) * 2 - 1);
+    signal *= signal * weight;
+    weight = Math.max(0.25, Math.min(1, signal * 1.6));
+    value += signal * amp;
+    norm += amp;
+    amp *= 0.48;
+    freq *= 2.1;
   }
   return value / norm;
 }
@@ -100,8 +119,8 @@ export function isSecondAgeGeography(era: EraId): boolean {
 }
 
 /**
- * Generates (and caches) a deterministic Middle-earth heightmap ready for both
- * 2D relief shading and Phase 2 Three.js 3D displaced terrain meshes.
+ * Generates (and caches) a deterministic Middle-earth ridged-multifractal heightmap ready for
+ * both high-craft 2D relief hillshading and Phase 2 Three.js 3D displaced terrain meshes.
  */
 export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAULT_GRID_H): HeightmapData {
   const geoKey: 'second-age' | 'third-age' = isSecondAgeGeography(era) ? 'second-age' : 'third-age';
@@ -117,7 +136,6 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
   const cellW = WORLD_WIDTH / width;
   const cellH = WORLD_HEIGHT / height;
 
-  // Precompute bounding boxes for mountain spines to speed up inner loop
   const spineBounds = MOUNTAIN_SPINES.map((spine) => {
     let minX = Infinity;
     let minY = Infinity;
@@ -129,7 +147,7 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
       if (x > maxX) maxX = x;
       if (y > maxY) maxY = y;
     }
-    const pad = spine.spread * 2.5;
+    const pad = spine.spread * 3.1;
     return { spine, minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
   });
 
@@ -144,7 +162,7 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
       if (x > maxX) maxX = x;
       if (y > maxY) maxY = y;
     }
-    const pad = 28;
+    const pad = 26;
     return { river, minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
   });
 
@@ -154,12 +172,17 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
       const wx = (gx + 0.5) * cellW;
       const idx = gy * width + gx;
 
-      // Check land containment
-      let isLand = pointInPolygon(wx, wy, MAIN_CONTINENT_POLYGON);
+      // Subtle domain warp for organic fjord/bay edges in heightmap
+      const warpX = (fbmNoise(wx * 0.016, wy * 0.016, 3) - 0.5) * 14;
+      const warpY = (fbmNoise(wx * 0.016 + 31.7, wy * 0.016 + 14.2, 3) - 0.5) * 14;
+      const swx = wx + warpX;
+      const swy = wy + warpY;
+
+      let isLand = pointInPolygon(swx, swy, MAIN_CONTINENT_POLYGON);
       let isNumenor = false;
 
       if (!isLand && includeNumenor && wx > 95 && wx < 355 && wy > 1055 && wy < 1300) {
-        if (pointInPolygon(wx, wy, NUMENOR_POLYGON)) {
+        if (pointInPolygon(swx, swy, NUMENOR_POLYGON)) {
           isLand = true;
           isNumenor = true;
         }
@@ -174,10 +197,9 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
         }
       }
 
-      // Inland lakes & seas carve below sea level
       if (isLand && !isNumenor) {
         for (const body of WATER_BODIES) {
-          if (pointInPolygon(wx, wy, body.points)) {
+          if (pointInPolygon(swx, swy, body.points)) {
             isLand = false;
             break;
           }
@@ -185,55 +207,52 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
       }
 
       if (!isLand) {
-        // Ocean bathymetry (subtle shelf + deep ocean noise)
-        const n = fbmNoise(wx * 0.008, wy * 0.008, 3);
-        let depth = -0.35 - n * 0.45;
-        // Sunken Númenor seamount signature in Third Age
-        if (!includeNumenor && wx > 105 && wx < 345 && wy > 1065 && wy < 1295) {
-          if (pointInPolygon(wx, wy, NUMENOR_POLYGON)) {
-            depth = -0.14;
-          }
-        }
-        elevations[idx] = depth;
+        // Pure deep ocean bathymetry (no ghost Númenor cutout in Third Age)
+        const n = fbmNoise(wx * 0.006, wy * 0.006, 3);
+        elevations[idx] = -0.32 - n * 0.52;
         continue;
       }
 
-      // Base continental elevation with gentle rolling hills
-      const macroNoise = fbmNoise(wx * 0.006, wy * 0.006, 4);
-      const detailNoise = fbmNoise(wx * 0.025 + 17.3, wy * 0.025 + 9.1, 3);
-      let h = 0.08 + macroNoise * 0.17 + (detailNoise - 0.5) * 0.05;
+      // Rolling lowlands & gentle hills
+      const macroNoise = fbmNoise(wx * 0.0045, wy * 0.0045, 4);
+      const midNoise = fbmNoise(wx * 0.018 + 11.2, wy * 0.018 + 7.4, 3);
+      let h = 0.07 + macroNoise * 0.14 + (midNoise - 0.5) * 0.06;
 
-      // Númenor central sacred peak Meneltarma
       if (isNumenor) {
         const dx = wx - 224;
         const dy = wy - 1184;
         const dist = Math.sqrt(dx * dx + dy * dy);
         if (dist < 62) {
           const t = 1 - dist / 62;
-          h = Math.max(h, 0.16 + t * t * 0.72 * (0.85 + detailNoise * 0.3));
+          const ridge = ridgedNoise(wx * 0.03, wy * 0.03, 3);
+          h = Math.max(h, 0.14 + t * t * 0.72 * (0.7 + ridge * 0.45));
         }
       } else {
-        // Mountain spines
+        // Domain-warped ridged mountain chains (craggy spurs instead of straight sausages)
+        const mWarpX = (fbmNoise(wx * 0.012 + 5.1, wy * 0.012 + 2.3, 3) - 0.5) * 26;
+        const mWarpY = (fbmNoise(wx * 0.012 + 19.7, wy * 0.012 + 8.9, 3) - 0.5) * 26;
+        const rNoise = ridgedNoise(wx * 0.022, wy * 0.022, 4);
+
         for (const sb of spineBounds) {
           if (wx < sb.minX || wx > sb.maxX || wy < sb.minY || wy > sb.maxY) continue;
-          const dist = distToPolyline(wx, wy, sb.spine.points);
-          const falloff = Math.exp(-(dist * dist) / (2 * sb.spine.spread * sb.spine.spread));
-          if (falloff > 0.02) {
-            const ridge = 1 - Math.abs(detailNoise * 2 - 1);
-            const mountainH = falloff * sb.spine.peakHeight * (0.72 + 0.38 * ridge);
-            if (mountainH > h) {
-              h = h * 0.25 + mountainH * 0.9;
+          const dist = distToPolyline(wx + mWarpX, wy + mWarpY, sb.spine.points);
+          const normDist = dist / (sb.spine.spread * 1.45);
+          if (normDist < 2.2) {
+            const envelope = Math.exp(-normDist * normDist * 1.25);
+            const crag = envelope * sb.spine.peakHeight * (0.45 + 0.68 * rNoise);
+            if (crag > h) {
+              h = Math.max(h, h * 0.25 + crag * 0.92);
             }
           }
         }
 
-        // Gentle river valley carving
+        // River valley carving
         for (const rb of riverBounds) {
           if (wx < rb.minX || wx > rb.maxX || wy < rb.minY || wy > rb.maxY) continue;
           const dist = distToPolyline(wx, wy, rb.river.points);
-          if (dist < 18) {
-            const carve = (1 - dist / 18) * 0.09;
-            h = Math.max(0.03, h - carve);
+          if (dist < 16) {
+            const carve = (1 - dist / 16) * 0.08;
+            h = Math.max(0.025, h - carve);
           }
         }
       }
@@ -242,7 +261,6 @@ export function getHeightmap(era: EraId, width = DEFAULT_GRID_W, height = DEFAUL
     }
   }
 
-  // Compute finite-difference slopes for fast relief hillshading
   for (let gy = 0; gy < height; gy++) {
     const y0 = Math.max(0, gy - 1);
     const y1 = Math.min(height - 1, gy + 1);

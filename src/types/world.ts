@@ -104,6 +104,21 @@ export interface RiverPath {
   widthEnd: number;
 }
 
+export interface RoadPath {
+  id: string;
+  name: string;
+  points: Point2D[];
+  major?: boolean;
+}
+
+export interface HillRange {
+  id: string;
+  name: string;
+  points: Point2D[];
+  spread: number;
+  count: number;
+}
+
 export interface BiomePolygon {
   id: string;
   name: string;

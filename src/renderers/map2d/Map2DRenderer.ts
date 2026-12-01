@@ -32,11 +32,10 @@ interface BBox {
   y2: number;
 }
 
-const MIN_ZOOM = 0.48;
 const MAX_ZOOM = 4.2;
 const DEFAULT_CAMERA: ViewportCameraState = {
-  centerX: 1200,
-  centerY: 790,
+  centerX: 1120,
+  centerY: 755,
   zoom: 0.92,
 };
 
@@ -162,10 +161,14 @@ export class Map2DRenderer implements MapRenderer {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  private getMinZoom(): number {
+    return Math.max(this.width / WORLD_WIDTH, this.height / WORLD_HEIGHT);
+  }
+
   private fitInitialCamera(): void {
-    // Frame a sweeping panorama from the Sundering Seas & Grey Havens across Eriador, Mirkwood, Gondor, and Mordor
-    const idealZoom = Math.max(MIN_ZOOM, Math.min(1.02, Math.min(this.width / 1620, this.height / 1020)));
-    this.camera = { centerX: 1125, centerY: 745, zoom: idealZoom };
+    const minZoom = this.getMinZoom();
+    const idealZoom = Math.max(minZoom, Math.min(1.04, Math.min(this.width / 1600, this.height / 1000)));
+    this.camera = this.clampCamera({ centerX: 1120, centerY: 755, zoom: idealZoom });
     this.targetCamera = { ...this.camera };
     this.callbacks.onCameraChange({ ...this.camera });
   }
@@ -180,6 +183,10 @@ export class Map2DRenderer implements MapRenderer {
     this.canvas.height = Math.round(this.height * this.dpr);
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
+
+    // Re-clamp camera on resize so viewport never exposes void outside the map
+    this.targetCamera = this.clampCamera(this.targetCamera);
+    this.camera = this.clampCamera(this.camera);
   }
 
   private bindEvents(): void {
@@ -268,11 +275,12 @@ export class Map2DRenderer implements MapRenderer {
   }
 
   public resetView(): void {
-    const idealZoom = Math.max(MIN_ZOOM, Math.min(1.02, Math.min(this.width / 1620, this.height / 1020)));
+    const minZoom = this.getMinZoom();
+    const idealZoom = Math.max(minZoom, Math.min(1.04, Math.min(this.width / 1600, this.height / 1000)));
     this.targetCamera = this.clampCamera({
-      centerX: this.era === 'second-age' ? 1020 : 1125,
-      centerY: this.era === 'second-age' ? 820 : 745,
-      zoom: this.era === 'second-age' ? Math.max(MIN_ZOOM, idealZoom * 0.85) : idealZoom,
+      centerX: this.era === 'second-age' ? 1020 : 1120,
+      centerY: this.era === 'second-age' ? 820 : 755,
+      zoom: this.era === 'second-age' ? minZoom : idealZoom,
     });
   }
 
@@ -295,16 +303,22 @@ export class Map2DRenderer implements MapRenderer {
   }
 
   private clampZoom(zoom: number): number {
-    return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+    return Math.max(this.getMinZoom(), Math.min(MAX_ZOOM, zoom));
   }
 
   private clampCamera(cam: ViewportCameraState): ViewportCameraState {
     const zoom = this.clampZoom(cam.zoom);
-    const padX = Math.max(120, this.width / (2 * zoom) * 0.35);
-    const padY = Math.max(120, this.height / (2 * zoom) * 0.35);
+    const halfViewW = (this.width * 0.5) / zoom;
+    const halfViewH = (this.height * 0.5) / zoom;
+
+    const minCenterX = Math.min(WORLD_WIDTH * 0.5, halfViewW);
+    const maxCenterX = Math.max(WORLD_WIDTH * 0.5, WORLD_WIDTH - halfViewW);
+    const minCenterY = Math.min(WORLD_HEIGHT * 0.5, halfViewH);
+    const maxCenterY = Math.max(WORLD_HEIGHT * 0.5, WORLD_HEIGHT - halfViewH);
+
     return {
-      centerX: Math.max(padX * 0.3, Math.min(WORLD_WIDTH - padX * 0.3, cam.centerX)),
-      centerY: Math.max(padY * 0.3, Math.min(WORLD_HEIGHT - padY * 0.3, cam.centerY)),
+      centerX: Math.max(minCenterX, Math.min(maxCenterX, cam.centerX)),
+      centerY: Math.max(minCenterY, Math.min(maxCenterY, cam.centerY)),
       zoom,
     };
   }
@@ -756,7 +770,8 @@ export class Map2DRenderer implements MapRenderer {
 
     // Progressive zoom disclosure thresholds
     const zoom = this.camera.zoom;
-    const maxTier = zoom >= 1.45 ? 3 : zoom >= 0.88 ? 2 : 1;
+    const maxTier = zoom >= 1.52 ? 3 : zoom >= 1.02 ? 2 : 1;
+    const zoomScale = Math.max(0.76, Math.min(1.08, 0.62 + zoom * 0.36));
 
     // Sort so selected & hovered always paint last (on top) and tier 1 wins label priority
     const visible = this.locations
@@ -803,7 +818,7 @@ export class Map2DRenderer implements MapRenderer {
 
       const isSelected = loc.id === this.selectedId;
       const isHovered = loc.id === this.hoveredId;
-      const baseR = loc.tier === 1 ? 8.2 : loc.tier === 2 ? 6.6 : 5.4;
+      const baseR = (loc.tier === 1 ? 8.0 : loc.tier === 2 ? 6.4 : 5.2) * zoomScale;
       const radius = isSelected ? baseR + 3.2 : isHovered ? baseR + 2 : baseR;
       const catColor = palette.categoryColors[loc.category];
 
