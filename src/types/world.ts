@@ -108,6 +108,7 @@ export interface RoadPath {
   id: string;
   name: string;
   points: Point2D[];
+  kind?: 'highway' | 'road' | 'trail';
   major?: boolean;
 }
 
@@ -122,10 +123,21 @@ export interface HillRange {
 export interface BiomePolygon {
   id: string;
   name: string;
-  type: 'forest' | 'golden-forest' | 'dark-forest' | 'marsh' | 'desert' | 'ash-plain' | 'green-hills' | 'tundra';
+  type:
+    | 'forest'
+    | 'golden-forest'
+    | 'dark-forest'
+    | 'marsh'
+    | 'desert'
+    | 'ash-plain'
+    | 'green-hills'
+    | 'farmland'
+    | 'heath'
+    | 'tundra';
   points: Point2D[];
   /** If defined, biome transforms depending on era */
   eraOnly?: 'second-age' | 'third-age';
+  showLabel?: boolean;
 }
 
 export interface WaterBody {

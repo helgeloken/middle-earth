@@ -1,11 +1,8 @@
-import { REGION_LABELS } from '../../data/geography';
-import { isSecondAgeGeography } from '../../terrain/heightmap';
 import {
   EraId,
   Journey,
   JourneyWaypoint,
   Location,
-  LocationCategory,
   MapRenderer,
   MapRendererCallbacks,
   MapThemeId,
@@ -17,23 +14,10 @@ import {
 } from '../../types/world';
 import { distanceMiles } from '../../utils/distance';
 import { getDisplayNameForEra } from '../../utils/search';
+import { RenderedMarkerHit, UnifiedLabelEngine } from './labelEngine';
 import { LivingWorldLayer } from './livingWorld';
 import { getBakedTerrainCanvas } from './terrainBaker';
 import { MAP_THEMES, MapThemePalette } from './themes';
-
-interface ScreenMarker {
-  location: Location;
-  sx: number;
-  sy: number;
-  radius: number;
-}
-
-interface BBox {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-}
 
 const MAX_ZOOM = 5.5;
 const DEFAULT_CAMERA: ViewportCameraState = {
@@ -41,26 +25,6 @@ const DEFAULT_CAMERA: ViewportCameraState = {
   centerY: 755,
   zoom: 0.92,
 };
-
-const LANDMARK_IDS = new Set<string>([
-  'minas-tirith',
-  'barad-dur',
-  'mount-doom',
-  'hobbiton',
-  'rivendell',
-  'isengard',
-  'edoras',
-  'helms-deep',
-  'argonath',
-  'black-gate',
-  'minas-morgul',
-  'erebor',
-  'mithlond',
-]);
-
-function boxesOverlap(a: BBox, b: BBox): boolean {
-  return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
-}
 
 /** Evaluates a point along a polyline at normalized progress [0..1] */
 export function sampleJourneyProgress(
@@ -114,6 +78,7 @@ export class Map2DRenderer implements MapRenderer {
   private previousTerrain: HTMLCanvasElement | null = null;
   private terrainFade = 1;
   private livingWorld = new LivingWorldLayer();
+  private labelEngine = new UnifiedLabelEngine();
 
   private locations: Location[] = [];
   private selectedId: string | null = null;
@@ -144,13 +109,18 @@ export class Map2DRenderer implements MapRenderer {
   private pinchStartDist = 0;
   private pinchStartZoom = 1;
 
-  private renderedMarkers: ScreenMarker[] = [];
+  private renderedMarkers: RenderedMarkerHit[] = [];
   private rafId = 0;
   private animTime = 0;
   private lastTimestamp = 0;
   private resizeObserver: ResizeObserver;
 
-  constructor(container: HTMLElement, callbacks: MapRendererCallbacks, initialEra: EraId = 'lotr', initialTheme: MapThemeId = 'parchment') {
+  constructor(
+    container: HTMLElement,
+    callbacks: MapRendererCallbacks,
+    initialEra: EraId = 'lotr',
+    initialTheme: MapThemeId = 'relief'
+  ) {
     this.container = container;
     this.callbacks = callbacks;
     this.era = initialEra;
@@ -187,7 +157,7 @@ export class Map2DRenderer implements MapRenderer {
 
   private fitInitialCamera(): void {
     const minZoom = this.getMinZoom();
-    const idealZoom = Math.max(minZoom, Math.min(1.04, Math.min(this.width / 1600, this.height / 1000)));
+    const idealZoom = Math.max(minZoom, Math.min(1.06, Math.min(this.width / 1580, this.height / 980)));
     this.camera = this.clampCamera({ centerX: 1120, centerY: 755, zoom: idealZoom });
     this.targetCamera = { ...this.camera };
     this.callbacks.onCameraChange({ ...this.camera });
@@ -204,7 +174,6 @@ export class Map2DRenderer implements MapRenderer {
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    // Re-clamp camera on resize so viewport never exposes void outside the map
     this.targetCamera = this.clampCamera(this.targetCamera);
     this.camera = this.clampCamera(this.camera);
   }
@@ -231,8 +200,6 @@ export class Map2DRenderer implements MapRenderer {
     this.canvas.removeEventListener('keydown', this.onKeyDown);
     this.canvas.remove();
   }
-
-  // ==================== PUBLIC MapRenderer INTERFACE ====================
 
   public setEra(era: EraId): void {
     if (this.era === era) return;
@@ -300,7 +267,7 @@ export class Map2DRenderer implements MapRenderer {
 
   public resetView(): void {
     const minZoom = this.getMinZoom();
-    const idealZoom = Math.max(minZoom, Math.min(1.04, Math.min(this.width / 1600, this.height / 1000)));
+    const idealZoom = Math.max(minZoom, Math.min(1.06, Math.min(this.width / 1580, this.height / 980)));
     this.targetCamera = this.clampCamera({
       centerX: this.era === 'second-age' ? 1020 : 1120,
       centerY: this.era === 'second-age' ? 820 : 755,
@@ -312,13 +279,11 @@ export class Map2DRenderer implements MapRenderer {
     return { ...this.camera };
   }
 
-  // ==================== COORDINATE CONVERSION ====================
-
-  private worldToScreen(wx: number, wy: number): [number, number] {
+  private worldToScreen = (wx: number, wy: number): [number, number] => {
     const sx = (wx - this.camera.centerX) * this.camera.zoom + this.width * 0.5;
     const sy = (wy - this.camera.centerY) * this.camera.zoom + this.height * 0.5;
     return [sx, sy];
-  }
+  };
 
   private screenToWorld(sx: number, sy: number): Point2D {
     const wx = (sx - this.width * 0.5) / this.camera.zoom + this.camera.centerX;
@@ -347,11 +312,8 @@ export class Map2DRenderer implements MapRenderer {
     };
   }
 
-  // ==================== INPUT HANDLERS ====================
-
   private hitTestMarker(sx: number, sy: number): Location | null {
-    // Check in reverse paint order (topmost first)
-    for (let i = this.renderedMarkers.length - 1; i >= 0; i--) {
+    for (let i = 0; i < this.renderedMarkers.length; i++) {
       const m = this.renderedMarkers[i];
       const hitR = Math.max(15, m.radius + 7);
       if (Math.hypot(sx - m.sx, sy - m.sy) <= hitR) {
@@ -426,7 +388,6 @@ export class Map2DRenderer implements MapRenderer {
       return;
     }
 
-    // Track pointer for ruler preview, terrain probe & marker hover
     const inside = sx >= 0 && sx <= this.width && sy >= 0 && sy <= this.height;
     if (!inside) {
       this.pointerWorld = null;
@@ -538,14 +499,11 @@ export class Map2DRenderer implements MapRenderer {
     }
   };
 
-  // ==================== RENDER LOOP ====================
-
   private loop = (timestamp: number): void => {
     const dt = Math.min(0.05, (timestamp - this.lastTimestamp) / 1000);
     this.lastTimestamp = timestamp;
     this.animTime += dt;
 
-    // Smooth camera interpolation
     const ease = 1 - Math.exp(-dt * 11);
     const prevZoom = this.camera.zoom;
     const prevX = this.camera.centerX;
@@ -581,11 +539,10 @@ export class Map2DRenderer implements MapRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // 1. Ocean background outside map bounds
     ctx.fillStyle = palette.seaDeep;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 2. Draw cached terrain canvas in world space
+    // 1. High-DPI text-free terrain + world-space zoom LOD layers
     ctx.save();
     ctx.translate(this.width * 0.5, this.height * 0.5);
     ctx.scale(this.camera.zoom, this.camera.zoom);
@@ -595,15 +552,14 @@ export class Map2DRenderer implements MapRenderer {
     ctx.imageSmoothingQuality = 'high';
 
     if (this.previousTerrain && this.terrainFade < 1) {
-      ctx.drawImage(this.previousTerrain, 0, 0);
+      ctx.drawImage(this.previousTerrain, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
       ctx.globalAlpha = this.terrainFade;
-      ctx.drawImage(this.bakedTerrain, 0, 0);
+      ctx.drawImage(this.bakedTerrain, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
       ctx.globalAlpha = 1;
     } else {
-      ctx.drawImage(this.bakedTerrain, 0, 0);
+      ctx.drawImage(this.bakedTerrain, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     }
 
-    // Subtle breathing volcanic glow on Mount Doom in Third Age
     if (this.era !== 'second-age') {
       const pulse = 0.55 + Math.sin(this.animTime * 2.2) * 0.25;
       const r = 34 + pulse * 14;
@@ -616,7 +572,6 @@ export class Map2DRenderer implements MapRenderer {
       ctx.fill();
     }
 
-    // 2.5 Living World & Progressive Zoom Detail (LOD) in world space
     const halfW = (this.width * 0.5) / this.camera.zoom;
     const halfH = (this.height * 0.5) / this.camera.zoom;
     this.livingWorld.renderWorldLayer(
@@ -633,69 +588,22 @@ export class Map2DRenderer implements MapRenderer {
 
     ctx.restore();
 
-    // 3. Screen-space overlays (crisp at all zoom levels)
-    if (palette.useReliefPixels) {
-      this.drawReliefRegionLabels(ctx, palette);
-    }
+    // 2. Crisp Native-DPR Screen-Space Journeys, Ruler & Unified Collision-Free Label Engine!
     this.drawJourneys(ctx, palette);
     this.drawRuler(ctx, palette);
-    this.drawMarkersAndLabels(ctx, palette);
-
-    ctx.restore();
-  }
-
-  private drawReliefRegionLabels(ctx: CanvasRenderingContext2D, palette: MapThemePalette): void {
-    // Stay crisp from 0.5x to 2.2x, then fade gracefully as you dive into ground-level micro-detail
-    const fade = 1 - Math.max(0, Math.min(1, (this.camera.zoom - 2.0) / 1.1));
-    if (fade <= 0.02) return;
-
-    const isSecondAge = isSecondAgeGeography(this.era);
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    for (const lbl of REGION_LABELS) {
-      if (lbl.eraOnly === 'second-age' && !isSecondAge) continue;
-      if (lbl.eraOnly === 'third-age' && isSecondAge) continue;
-
-      const [sx, sy] = this.worldToScreen(lbl.coords[0], lbl.coords[1]);
-      if (sx < -160 || sx > this.width + 160 || sy < -80 || sy > this.height + 80) continue;
-
-      const text = lbl.eraText?.[this.era] ?? lbl.text;
-      const lines = text.split('\n');
-      const basePx = lbl.size === 'lg' ? 18 : lbl.size === 'md' ? 13 : 10.5;
-      const fontSize = Math.round(basePx * Math.max(0.85, Math.min(1.35, 0.72 + this.camera.zoom * 0.35)));
-      const weight = lbl.isWater ? '500' : '600';
-      const style = lbl.isWater ? 'italic ' : '';
-
-      ctx.save();
-      ctx.translate(sx, sy);
-      if (lbl.rotation) ctx.rotate(lbl.rotation);
-      ctx.globalAlpha = fade * (lbl.isWater ? 0.62 : 0.85);
-      ctx.font = `${style}${weight} ${fontSize}px "Cinzel", Georgia, serif`;
-      ctx.fillStyle = lbl.isWater ? palette.regionWaterText : palette.regionText;
-      ctx.strokeStyle = palette.regionHalo;
-      ctx.lineWidth = 3.2;
-      ctx.lineJoin = 'round';
-
-      const spacing = lbl.size === 'lg' ? 5 : lbl.size === 'md' ? 3.2 : 2;
-      const lineH = fontSize * 1.28;
-      lines.forEach((line, idx) => {
-        const y = (idx - (lines.length - 1) / 2) * lineH;
-        const chars = Array.from(line);
-        const widths = chars.map((ch) => ctx.measureText(ch).width);
-        const totalW = widths.reduce((sum, w) => sum + w, 0) + spacing * Math.max(0, chars.length - 1);
-        let cursor = -totalW * 0.5;
-        for (let i = 0; i < chars.length; i++) {
-          const cx = cursor + widths[i] * 0.5;
-          ctx.strokeText(chars[i], cx, y);
-          ctx.fillText(chars[i], cx, y);
-          cursor += widths[i] + spacing;
-        }
-      });
-
-      ctx.restore();
-    }
+    this.renderedMarkers = this.labelEngine.renderAll(
+      ctx,
+      palette,
+      this.era,
+      this.camera.zoom,
+      this.animTime,
+      this.width,
+      this.height,
+      this.locations,
+      this.selectedId,
+      this.hoveredId,
+      this.worldToScreen
+    );
 
     ctx.restore();
   }
@@ -713,37 +621,33 @@ export class Map2DRenderer implements MapRenderer {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Soft dark halo for readability over any theme
       this.traceScreenCurve(ctx, pts);
       ctx.strokeStyle = palette.labelHalo;
-      ctx.lineWidth = isPlaying ? 7 : 5.5;
-      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = isPlaying ? 6.5 : 5.0;
+      ctx.globalAlpha = 0.78;
       ctx.stroke();
 
-      // Main animated dashed journey trail
       this.traceScreenCurve(ctx, pts);
       ctx.strokeStyle = journey.color;
-      ctx.lineWidth = isPlaying ? 3.5 : 2.8;
+      ctx.lineWidth = isPlaying ? 3.2 : 2.5;
       ctx.globalAlpha = 0.95;
-      ctx.setLineDash([10, 6]);
-      ctx.lineDashOffset = -this.animTime * (isPlaying ? 36 : 16);
+      ctx.setLineDash([9, 5.5]);
+      ctx.lineDashOffset = -this.animTime * (isPlaying ? 36 : 15);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Waypoint pearls
       for (let i = 0; i < pts.length; i++) {
         const [px, py] = pts[i];
         const isEndpoint = i === 0 || i === pts.length - 1;
         ctx.beginPath();
-        ctx.arc(px, py, isEndpoint ? 4.8 : 2.8, 0, Math.PI * 2);
+        ctx.arc(px, py, isEndpoint ? 4.5 : 2.6, 0, Math.PI * 2);
         ctx.fillStyle = palette.markerBg;
         ctx.fill();
         ctx.strokeStyle = journey.color;
-        ctx.lineWidth = isEndpoint ? 2.4 : 1.6;
+        ctx.lineWidth = isEndpoint ? 2.2 : 1.5;
         ctx.stroke();
       }
 
-      // Animated traveling playhead beacon
       if (isPlaying) {
         const sample = sampleJourneyProgress(journey.waypoints, this.playProgress);
         const [bx, by] = this.worldToScreen(sample.coords[0], sample.coords[1]);
@@ -794,7 +698,6 @@ export class Map2DRenderer implements MapRenderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Committed ruler segments
     if (screenPts.length >= 2) {
       ctx.beginPath();
       ctx.moveTo(screenPts[0][0], screenPts[0][1]);
@@ -811,7 +714,6 @@ export class Map2DRenderer implements MapRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Segment distance pills
       ctx.font = '600 11px "Inter", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -834,7 +736,6 @@ export class Map2DRenderer implements MapRenderer {
       }
     }
 
-    // Live rubber-band preview line to cursor while measuring
     if (this.rulerMode && this.pointerWorld && screenPts.length > 0) {
       const last = screenPts[screenPts.length - 1];
       const [px, py] = this.worldToScreen(this.pointerWorld[0], this.pointerWorld[1]);
@@ -850,7 +751,6 @@ export class Map2DRenderer implements MapRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Ruler pins
     for (let i = 0; i < screenPts.length; i++) {
       const [px, py] = screenPts[i];
       ctx.beginPath();
@@ -860,220 +760,6 @@ export class Map2DRenderer implements MapRenderer {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.stroke();
-    }
-
-    ctx.restore();
-  }
-
-  private drawMarkersAndLabels(ctx: CanvasRenderingContext2D, palette: MapThemePalette): void {
-    this.renderedMarkers = [];
-
-    // Progressive zoom disclosure thresholds
-    const zoom = this.camera.zoom;
-    const maxTier = zoom >= 1.52 ? 3 : zoom >= 1.02 ? 2 : 1;
-    const zoomScale = Math.max(0.76, Math.min(1.08, 0.62 + zoom * 0.36));
-
-    // Sort so selected & hovered always paint last (on top) and tier 1 wins label priority
-    const visible = this.locations
-      .filter((loc) => loc.tier <= maxTier || loc.id === this.selectedId || loc.id === this.hoveredId)
-      .slice()
-      .sort((a, b) => {
-        const pa = a.id === this.selectedId ? 3 : a.id === this.hoveredId ? 2 : 0;
-        const pb = b.id === this.selectedId ? 3 : b.id === this.hoveredId ? 2 : 0;
-        if (pa !== pb) return pa - pb;
-        return b.tier - a.tier;
-      });
-
-    // Reserve label priority for selected -> hovered -> tier 1 -> tier 2 -> tier 3
-    const labelOrder = visible.slice().reverse();
-    const placedLabels: BBox[] = [];
-    const allowedLabelIds = new Set<string>();
-
-    ctx.font = '600 12.5px "EB Garamond", Georgia, serif';
-    for (const loc of labelOrder) {
-      const [sx, sy] = this.worldToScreen(loc.coords[0], loc.coords[1]);
-      if (sx < -80 || sx > this.width + 80 || sy < -60 || sy > this.height + 60) continue;
-
-      const label = getDisplayNameForEra(loc, this.era);
-      const isHighlight = loc.id === this.selectedId || loc.id === this.hoveredId;
-      const fontSize = loc.tier === 1 || isHighlight ? 13.5 : 12;
-      ctx.font = `${loc.tier === 1 || isHighlight ? '600' : '500'} ${fontSize}px "EB Garamond", Georgia, serif`;
-      const textW = ctx.measureText(label).width;
-      const box: BBox = {
-        x1: sx - textW * 0.5 - 6,
-        y1: sy + 9,
-        x2: sx + textW * 0.5 + 6,
-        y2: sy + 9 + fontSize + 6,
-      };
-
-      if (isHighlight || !placedLabels.some((b) => boxesOverlap(b, box))) {
-        placedLabels.push(box);
-        allowedLabelIds.add(loc.id);
-      }
-    }
-
-    for (const loc of visible) {
-      const [sx, sy] = this.worldToScreen(loc.coords[0], loc.coords[1]);
-      if (sx < -60 || sx > this.width + 60 || sy < -60 || sy > this.height + 60) continue;
-
-      const isSelected = loc.id === this.selectedId;
-      const isHovered = loc.id === this.hoveredId;
-      const hasLandmark = LANDMARK_IDS.has(loc.id);
-      const landmarkReveal = hasLandmark ? Math.max(0, Math.min(1, (zoom - 1.75) / 0.65)) : 0;
-      const baseR = (loc.tier === 1 ? 8.0 : loc.tier === 2 ? 6.4 : 5.2) * zoomScale;
-      const radius = isSelected ? baseR + 3.2 : isHovered ? baseR + 2 : baseR;
-      const catColor = palette.categoryColors[loc.category];
-
-      this.renderedMarkers.push({ location: loc, sx, sy, radius: Math.max(radius, hasLandmark ? 12 : radius) });
-
-      // Animated pulse halo for selected or hovered marker
-      if (isSelected || isHovered) {
-        const pulse = (Math.sin(this.animTime * 4.2) + 1) * 0.5;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(sx, sy, radius + 6 + pulse * 5, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? palette.markerSelectedGlow : catColor;
-        ctx.globalAlpha = isSelected ? 0.25 * (1 - pulse * 0.45) : 0.18;
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Marker medallion (gently steps aside on close zoom so custom miniature landmarks shine!)
-      const pinAlpha = isSelected || isHovered ? Math.max(0.85, 1 - landmarkReveal * 0.5) : 1 - landmarkReveal * 0.88;
-      if (pinAlpha > 0.05) {
-        ctx.save();
-        ctx.globalAlpha = pinAlpha;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-        ctx.shadowBlur = isSelected ? 10 : 5;
-        ctx.shadowOffsetY = 1.5;
-
-        ctx.beginPath();
-        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? catColor : palette.markerBg;
-        ctx.fill();
-
-        ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = isSelected ? '#fff8eb' : catColor;
-        ctx.lineWidth = isSelected ? 2.4 : 1.9;
-        ctx.stroke();
-
-        // Category glyph inside medallion
-        this.drawCategoryGlyph(
-          ctx,
-          loc.category,
-          sx,
-          sy,
-          radius * 0.52,
-          isSelected ? '#fff8eb' : catColor
-        );
-        ctx.restore();
-      }
-
-      // Crisp calligraphy label (shifts neatly below miniature architecture when zoomed close)
-      if (allowedLabelIds.has(loc.id)) {
-        const label = getDisplayNameForEra(loc, this.era);
-        const fontSize = isSelected ? 14.5 : loc.tier === 1 ? 13.5 : 12;
-        const labelOffsetY = radius + 6 + landmarkReveal * Math.min(28, zoom * 5.6);
-        ctx.save();
-        ctx.font = `${loc.tier === 1 || isSelected || isHovered ? '600' : '500'} ${fontSize}px "EB Garamond", Georgia, serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = palette.labelHalo;
-        ctx.lineWidth = 3.8;
-        ctx.strokeText(label, sx, sy + labelOffsetY);
-        ctx.fillStyle = isSelected ? catColor : palette.labelText;
-        ctx.fillText(label, sx, sy + labelOffsetY);
-        ctx.restore();
-      }
-    }
-  }
-
-  private drawCategoryGlyph(
-    ctx: CanvasRenderingContext2D,
-    category: LocationCategory,
-    x: number,
-    y: number,
-    r: number,
-    color: string
-  ): void {
-    ctx.save();
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.25;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    switch (category) {
-      case 'capital': {
-        // 4-point star crown
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const a = (i * Math.PI) / 4;
-          const dist = i % 2 === 0 ? r * 1.15 : r * 0.45;
-          const px = x + Math.cos(a) * dist;
-          const py = y + Math.sin(a) * dist;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        break;
-      }
-      case 'stronghold': {
-        // Battlement fortress square
-        ctx.fillRect(x - r * 0.72, y - r * 0.72, r * 1.44, r * 1.44);
-        break;
-      }
-      case 'haven': {
-        // Anchor / crescent wave
-        ctx.beginPath();
-        ctx.arc(x, y - r * 0.1, r * 0.78, 0.15 * Math.PI, 0.85 * Math.PI);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(x, y - r * 0.75);
-        ctx.lineTo(x, y + r * 0.65);
-        ctx.stroke();
-        break;
-      }
-      case 'battle': {
-        // Crossed blades
-        ctx.beginPath();
-        ctx.moveTo(x - r * 0.78, y - r * 0.78);
-        ctx.lineTo(x + r * 0.78, y + r * 0.78);
-        ctx.moveTo(x + r * 0.78, y - r * 0.78);
-        ctx.lineTo(x - r * 0.78, y + r * 0.78);
-        ctx.stroke();
-        break;
-      }
-      case 'landmark': {
-        // Peak triangle
-        ctx.beginPath();
-        ctx.moveTo(x, y - r * 0.9);
-        ctx.lineTo(x + r * 0.85, y + r * 0.7);
-        ctx.lineTo(x - r * 0.85, y + r * 0.7);
-        ctx.closePath();
-        ctx.fill();
-        break;
-      }
-      case 'region': {
-        // Diamond
-        ctx.beginPath();
-        ctx.moveTo(x, y - r * 0.9);
-        ctx.lineTo(x + r * 0.85, y);
-        ctx.lineTo(x, y + r * 0.9);
-        ctx.lineTo(x - r * 0.85, y);
-        ctx.closePath();
-        ctx.stroke();
-        break;
-      }
-      default: {
-        // City solid dot
-        ctx.beginPath();
-        ctx.arc(x, y, r * 0.58, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      }
     }
 
     ctx.restore();

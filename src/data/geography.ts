@@ -13,10 +13,8 @@ import {
  * High-detail canonical western shoreline of Middle-earth traced from North (Forodwaith / Icebay of Forochel)
  * southward through Lindon, Gulf of Lune, Harlindon, Minhiriath, Enedwaith, Cape of Andrast,
  * Bay of Belfalas, Ethir Anduin delta, Harondor, Umbar, and Far Harad.
- * Kept separate from the off-map eastern/northern/southern fill boundary so only true coasts are stroked!
  */
 export const WEST_COASTLINE: Point2D[] = [
-  // Forodwaith north coast into Icebay of Forochel
   [735, -60],
   [705, 18],
   [650, 58],
@@ -28,12 +26,12 @@ export const WEST_COASTLINE: Point2D[] = [
   [706, 240],
   [668, 244],
   [624, 224],
-  // Long curved Cape of Forochel
+  // Cape of Forochel
   [578, 206],
   [534, 222],
   [514, 254],
   [516, 286],
-  // Forlindon (North Lindon) rugged headlands
+  // Forlindon
   [478, 308],
   [446, 338],
   [424, 376],
@@ -42,13 +40,13 @@ export const WEST_COASTLINE: Point2D[] = [
   [478, 464],
   [512, 480],
   [546, 494],
-  // Gulf of Lune deep narrow funnel to Mithlond
+  // Gulf of Lune
   [582, 505],
   [586, 514],
   [572, 524],
   [536, 534],
   [496, 548],
-  // Harlindon (South Lindon)
+  // Harlindon
   [456, 566],
   [426, 594],
   [432, 628],
@@ -56,19 +54,19 @@ export const WEST_COASTLINE: Point2D[] = [
   [482, 684],
   [508, 710],
   [546, 728],
-  // Minhiriath & Eryn Vorn wooded cape
+  // Minhiriath & Eryn Vorn
   [586, 738],
   [624, 756],
   [652, 778],
   [674, 782],
   [694, 804],
   [716, 822],
-  // Estuary of Gwathló (Greyflood)
+  // Estuary of Gwathló
   [746, 836],
   [756, 846],
   [738, 856],
   [764, 876],
-  // Enedwaith sweeping bays
+  // Enedwaith coast
   [788, 906],
   [808, 944],
   [834, 976],
@@ -76,59 +74,52 @@ export const WEST_COASTLINE: Point2D[] = [
   [892, 1012],
   [922, 1036],
   [908, 1064],
-  // Cape of Andrast (distinct southwestern horn of Gondor)
+  // Cape of Andrast
   [884, 1090],
   [906, 1114],
   [948, 1118],
   [986, 1102],
   [1028, 1094],
-  // Sweeping Bay of Belfalas
+  // Bay of Belfalas
   [1078, 1092],
   [1126, 1108],
   [1168, 1126],
   [1202, 1144],
-  // Dol Amroth promontory & Cobas Haven
+  // Dol Amroth & Cobas Haven
   [1234, 1168],
   [1262, 1178],
   [1284, 1162],
   [1324, 1162],
   [1366, 1172],
-  // Ethir Anduin (Mouths of the Great River)
+  // Ethir Anduin
   [1404, 1184],
   [1426, 1196],
   [1438, 1218],
-  // Harondor coast sweeping south-southwest
+  // Harondor coast
   [1432, 1252],
   [1408, 1286],
   [1382, 1316],
   [1346, 1344],
   [1316, 1362],
-  // Haven of Umbar dramatic hooked bay
+  // Haven of Umbar
   [1288, 1378],
   [1252, 1388],
   [1246, 1404],
   [1274, 1412],
   [1258, 1438],
-  // Far Harad coastline to map bottom
+  // Far Harad
   [1234, 1482],
   [1216, 1536],
   [1208, 1590],
   [1214, 1680],
 ];
 
-/**
- * Closed polygon for land fill & heightmap containment: traces WEST_COASTLINE then wraps
- * generously outside the eastern/northern/southern edges of the 2400x1600 world.
- */
 export const MAIN_CONTINENT_POLYGON: Point2D[] = [
   ...WEST_COASTLINE,
   [2650, 1680],
   [2650, -60],
 ];
 
-/**
- * Númenor (Elenna, the Land of the Star) — Five-peninsula island in Belegaer (Second Age).
- */
 export const NUMENOR_POLYGON: Point2D[] = [
   [216, 1072],
   [234, 1076],
@@ -155,7 +146,7 @@ export const NUMENOR_POLYGON: Point2D[] = [
 export const ISLAND_POLYGONS: Array<{ id: string; name: string; points: Point2D[] }> = [
   {
     id: 'himling',
-    name: 'Himling',
+    name: 'Tol Himling',
     points: [
       [390, 344],
       [406, 346],
@@ -250,15 +241,23 @@ export const WATER_BODIES: WaterBody[] = [
       [1536, 452],
     ],
   },
+  {
+    id: 'nen-hithoel',
+    name: 'Nen Hithoel',
+    points: [
+      [1374, 892],
+      [1392, 894],
+      [1396, 922],
+      [1382, 926],
+      [1370, 910],
+    ],
+  },
 ];
 
-/**
- * Naturally sinuous Tolkien mountain ranges (organic arcs & spurs — no rigid straight boxes!).
- */
 export const MOUNTAIN_SPINES: MountainSpine[] = [
   {
     id: 'ered-luin-north',
-    name: 'Blue Mountains (North)',
+    name: 'Ered Luin',
     points: [
       [524, 276],
       [542, 326],
@@ -267,12 +266,12 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
       [586, 468],
     ],
     spread: 26,
-    peakHeight: 0.62,
+    peakHeight: 0.64,
     density: 15,
   },
   {
     id: 'ered-luin-south',
-    name: 'Blue Mountains (South)',
+    name: 'Blue Mountains',
     points: [
       [576, 554],
       [588, 608],
@@ -280,7 +279,7 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
       [624, 704],
     ],
     spread: 24,
-    peakHeight: 0.56,
+    peakHeight: 0.58,
     density: 13,
   },
   {
@@ -293,12 +292,12 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
       [1132, 292],
     ],
     spread: 28,
-    peakHeight: 0.68,
+    peakHeight: 0.7,
     density: 15,
   },
   {
     id: 'misty-mountains',
-    name: 'Misty Mountains (Hithaeglir)',
+    name: 'Misty Mountains',
     points: [
       [1132, 292],
       [1148, 355],
@@ -316,19 +315,19 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
   {
     id: 'misty-spur-north',
-    name: 'High Pass Spurs',
+    name: 'Ettenmoors',
     points: [
-      [1110, 472],
-      [1136, 502],
-      [1164, 524],
+      [1068, 412],
+      [1106, 434],
+      [1144, 442],
     ],
     spread: 22,
-    peakHeight: 0.65,
+    peakHeight: 0.58,
     density: 8,
   },
   {
     id: 'grey-mountains',
-    name: 'Grey Mountains (Ered Mithrin)',
+    name: 'Ered Mithrin (Grey Mountains)',
     points: [
       [1142, 286],
       [1216, 268],
@@ -338,7 +337,7 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
       [1544, 268],
     ],
     spread: 28,
-    peakHeight: 0.76,
+    peakHeight: 0.78,
     density: 26,
   },
   {
@@ -350,12 +349,12 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
       [1778, 408],
     ],
     spread: 24,
-    peakHeight: 0.58,
+    peakHeight: 0.6,
     density: 11,
   },
   {
     id: 'erebor-peak',
-    name: 'Lonely Mountain (Erebor)',
+    name: 'Lonely Mountain',
     points: [
       [1536, 385],
       [1543, 387],
@@ -366,7 +365,7 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
   {
     id: 'white-mountains',
-    name: 'White Mountains (Ered Nimrais)',
+    name: 'Ered Nimrais (White Mountains)',
     points: [
       [964, 1052],
       [1036, 1024],
@@ -383,19 +382,19 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
   {
     id: 'white-mountains-spur',
-    name: 'White Mountain Southern Spurs',
+    name: 'Pinnath Gelin',
     points: [
-      [1178, 1004],
-      [1208, 1054],
-      [1248, 1084],
+      [1040, 1052],
+      [1115, 1068],
+      [1185, 1072],
     ],
     spread: 22,
-    peakHeight: 0.62,
+    peakHeight: 0.54,
     density: 10,
   },
   {
     id: 'ash-mountains',
-    name: 'Ash Mountains (Ered Lithui)',
+    name: 'Ered Lithui (Ash Mountains)',
     points: [
       [1604, 938],
       [1656, 926],
@@ -410,7 +409,7 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
   {
     id: 'shadow-mountains-west',
-    name: 'Mountains of Shadow (Ephel Dúath)',
+    name: 'Ephel Dúath',
     points: [
       [1600, 942],
       [1584, 984],
@@ -425,7 +424,7 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
   {
     id: 'shadow-mountains-south',
-    name: 'Ephel Dúath (Southern Wall)',
+    name: 'Mountains of Shadow',
     points: [
       [1624, 1184],
       [1688, 1196],
@@ -439,7 +438,7 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
   {
     id: 'mount-doom',
-    name: 'Orodruin (Mount Doom)',
+    name: 'Orodruin',
     points: [
       [1662, 1014],
       [1668, 1016],
@@ -456,8 +455,8 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
       [1432, 902],
       [1462, 926],
     ],
-    spread: 20,
-    peakHeight: 0.48,
+    spread: 22,
+    peakHeight: 0.5,
     density: 9,
   },
   {
@@ -488,34 +487,49 @@ export const MOUNTAIN_SPINES: MountainSpine[] = [
   },
 ];
 
-/** Canonical Tolkien hill ranges rendered with delicate inked hillocks */
 export const HILL_RANGES: HillRange[] = [
-  { id: 'hills-evendim', name: 'Hills of Evendim', points: [[706, 442], [734, 478]], spread: 24, count: 10 },
-  { id: 'north-downs', name: 'North Downs', points: [[828, 434], [912, 446]], spread: 22, count: 12 },
-  { id: 'weather-hills', name: 'Weather Hills', points: [[922, 488], [942, 540]], spread: 18, count: 9 },
-  { id: 'barrow-downs', name: 'Barrow-downs', points: [[834, 556], [856, 588]], spread: 16, count: 8 },
-  { id: 'south-downs', name: 'South Downs', points: [[868, 608], [916, 634]], spread: 20, count: 10 },
-  { id: 'tower-hills', name: 'Tower Hills', points: [[644, 534], [662, 566]], spread: 14, count: 6 },
+  { id: 'hills-evendim', name: 'Hills of Evendim', points: [[706, 442], [738, 488]], spread: 24, count: 12 },
+  { id: 'north-downs', name: 'North Downs', points: [[828, 434], [912, 446]], spread: 22, count: 14 },
+  { id: 'weather-hills', name: 'Weather Hills', points: [[922, 478], [938, 536]], spread: 18, count: 11 },
+  { id: 'barrow-downs', name: 'Barrow-downs', points: [[834, 556], [856, 590]], spread: 16, count: 9 },
+  { id: 'south-downs', name: 'South Downs', points: [[868, 608], [924, 638]], spread: 22, count: 12 },
+  { id: 'tower-hills', name: 'Tower Hills', points: [[642, 528], [662, 568]], spread: 16, count: 8 },
+  { id: 'white-downs', name: 'White Downs', points: [[684, 552], [708, 578]], spread: 14, count: 7 },
   { id: 'brown-lands', name: 'Brown Lands', points: [[1338, 774], [1484, 818]], spread: 34, count: 16 },
-  { id: 'wold-rohan', name: 'The Wold', points: [[1248, 796], [1312, 832]], spread: 24, count: 9 },
+  { id: 'wold-rohan', name: 'The Wold', points: [[1248, 796], [1322, 836]], spread: 24, count: 11 },
 ];
 
+/**
+ * Rich, Norgeskart-grade hydrographic river & tributary network across Middle-earth
+ */
 export const RIVERS: RiverPath[] = [
+  // ---- West & Eriador Basin ----
   {
     id: 'lune',
     name: 'River Lune',
     points: [
-      [632, 318],
-      [622, 382],
-      [612, 445],
+      [638, 292],
+      [626, 362],
+      [614, 436],
       [584, 512],
     ],
-    widthStart: 1.1,
+    widthStart: 1.0,
     widthEnd: 3.2,
   },
   {
+    id: 'little-lune',
+    name: 'Little Lune',
+    points: [
+      [554, 376],
+      [584, 404],
+      [614, 436],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.5,
+  },
+  {
     id: 'brandywine',
-    name: 'Brandywine (Baranduin)',
+    name: 'Brandywine',
     points: [
       [756, 454],
       [776, 505],
@@ -529,66 +543,128 @@ export const RIVERS: RiverPath[] = [
     widthEnd: 3.8,
   },
   {
+    id: 'the-water',
+    name: 'The Water',
+    points: [
+      [698, 536],
+      [726, 554],
+      [756, 562],
+      [786, 562],
+    ],
+    widthStart: 0.6,
+    widthEnd: 1.3,
+  },
+  {
+    id: 'shirebourn',
+    name: 'Shirebourn',
+    points: [
+      [718, 588],
+      [748, 598],
+      [776, 608],
+    ],
+    widthStart: 0.6,
+    widthEnd: 1.2,
+  },
+  {
+    id: 'withywindle',
+    name: 'Withywindle',
+    points: [
+      [842, 564],
+      [816, 574],
+      [784, 588],
+    ],
+    widthStart: 0.6,
+    widthEnd: 1.3,
+  },
+  {
     id: 'greyflood',
     name: 'Greyflood (Gwathló)',
     points: [
-      [1066, 535],
-      [1020, 582],
-      [974, 642],
-      [924, 706],
+      [940, 686],
+      [908, 728],
       [878, 760],
       [818, 804],
       [748, 842],
     ],
-    widthStart: 1.2,
-    widthEnd: 4.2,
+    widthStart: 2.0,
+    widthEnd: 4.4,
   },
   {
     id: 'hoarwell',
     name: 'Hoarwell (Mitheithel)',
     points: [
-      [1078, 412],
-      [1032, 474],
-      [990, 536],
-      [964, 608],
+      [1092, 396],
+      [1054, 446],
+      [1014, 508],
+      [982, 568],
+      [958, 630],
       [940, 686],
     ],
     widthStart: 0.9,
-    widthEnd: 2.3,
+    widthEnd: 2.2,
+  },
+  {
+    id: 'bruinen',
+    name: 'Loudwater (Bruinen)',
+    points: [
+      [1116, 496],
+      [1066, 535],
+      [1038, 548],
+      [1002, 594],
+      [968, 646],
+      [940, 686],
+    ],
+    widthStart: 0.9,
+    widthEnd: 2.2,
   },
   {
     id: 'glanduin',
     name: 'Glanduin',
     points: [
-      [1086, 682],
-      [1032, 694],
-      [976, 706],
-      [924, 706],
+      [1094, 684],
+      [1038, 694],
+      [982, 700],
+      [940, 686],
     ],
-    widthStart: 0.9,
-    widthEnd: 2.0,
+    widthStart: 0.8,
+    widthEnd: 1.9,
   },
+  // ---- Rohan & Isen ----
   {
     id: 'isen',
     name: 'River Isen',
     points: [
       [1086, 892],
       [1068, 938],
-      [1028, 976],
-      [964, 995],
+      [1042, 968],
+      [984, 992],
+      [924, 1002],
       [886, 1008],
     ],
-    widthStart: 1.1,
+    widthStart: 1.0,
     widthEnd: 3.0,
   },
   {
-    id: 'anduin',
-    name: 'Anduin (The Great River)',
+    id: 'adorn',
+    name: 'River Adorn',
     points: [
-      [1246, 305],
-      [1250, 392],
-      [1244, 482],
-      [1242, 565],
+      [1066, 1002],
+      [1024, 994],
+      [984, 992],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.5,
+  },
+  // ---- Great River Anduin & Tributaries ----
+  {
+    id: 'anduin',
+    name: 'Great River Anduin',
+    points: [
+      [1216, 285],
+      [1248, 355],
+      [1250, 425],
+      [1244, 495],
+      [1242, 568],
       [1236, 636],
       [1224, 708],
       [1260, 778],
@@ -601,25 +677,58 @@ export const RIVERS: RiverPath[] = [
       [1466, 1134],
       [1414, 1188],
     ],
-    widthStart: 1.6,
+    widthStart: 1.5,
     widthEnd: 5.8,
   },
   {
-    id: 'silverlode',
-    name: 'Silverlode (Celebrant)',
+    id: 'langwell',
+    name: 'Langwell',
     points: [
-      [1132, 682],
+      [1156, 316],
+      [1192, 336],
+      [1248, 355],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.4,
+  },
+  {
+    id: 'gladden',
+    name: 'Gladden River',
+    points: [
+      [1132, 608],
+      [1184, 618],
+      [1236, 636],
+    ],
+    widthStart: 0.8,
+    widthEnd: 1.7,
+  },
+  {
+    id: 'silverlode',
+    name: 'Silverlode',
+    points: [
+      [1128, 682],
       [1172, 696],
       [1224, 708],
     ],
-    widthStart: 0.9,
+    widthStart: 0.8,
     widthEnd: 2.0,
+  },
+  {
+    id: 'nimrodel',
+    name: 'Nimrodel',
+    points: [
+      [1146, 662],
+      [1168, 682],
+      [1178, 696],
+    ],
+    widthStart: 0.6,
+    widthEnd: 1.2,
   },
   {
     id: 'limlight',
     name: 'Limlight',
     points: [
-      [1136, 782],
+      [1132, 782],
       [1198, 788],
       [1260, 778],
     ],
@@ -630,15 +739,130 @@ export const RIVERS: RiverPath[] = [
     id: 'entwash',
     name: 'Entwash',
     points: [
-      [1178, 855],
+      [1168, 848],
       [1224, 892],
       [1284, 922],
       [1352, 938],
-      [1404, 934],
+      [1418, 952],
     ],
-    widthStart: 1.0,
+    widthStart: 0.9,
     widthEnd: 2.5,
   },
+  {
+    id: 'snowbourn',
+    name: 'Snowbourn',
+    points: [
+      [1244, 1018],
+      [1246, 978],
+      [1276, 944],
+      [1316, 932],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.6,
+  },
+  {
+    id: 'mering-stream',
+    name: 'Mering Stream',
+    points: [
+      [1366, 1028],
+      [1382, 984],
+      [1402, 948],
+    ],
+    widthStart: 0.6,
+    widthEnd: 1.4,
+  },
+  // ---- Southern Gondor Five Rivers ----
+  {
+    id: 'lefnui',
+    name: 'Lefnui',
+    points: [
+      [1018, 1036],
+      [1008, 1068],
+      [1006, 1098],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.8,
+  },
+  {
+    id: 'morthond',
+    name: 'Morthond',
+    points: [
+      [1238, 1034],
+      [1224, 1086],
+      [1214, 1148],
+    ],
+    widthStart: 0.8,
+    widthEnd: 2.0,
+  },
+  {
+    id: 'ringlo',
+    name: 'Ringló',
+    points: [
+      [1296, 1042],
+      [1272, 1094],
+      [1244, 1132],
+      [1214, 1148],
+    ],
+    widthStart: 0.8,
+    widthEnd: 2.0,
+  },
+  {
+    id: 'gilrain',
+    name: 'Gilrain',
+    points: [
+      [1356, 1044],
+      [1352, 1104],
+      [1346, 1164],
+    ],
+    widthStart: 0.8,
+    widthEnd: 1.9,
+  },
+  {
+    id: 'erui',
+    name: 'Erui',
+    points: [
+      [1446, 1042],
+      [1472, 1076],
+      [1498, 1104],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.7,
+  },
+  {
+    id: 'morgulduin',
+    name: 'Morgulduin',
+    points: [
+      [1594, 1036],
+      [1564, 1036],
+      [1530, 1034],
+    ],
+    widthStart: 0.7,
+    widthEnd: 1.6,
+  },
+  {
+    id: 'poros',
+    name: 'River Poros',
+    points: [
+      [1594, 1152],
+      [1534, 1154],
+      [1466, 1134],
+    ],
+    widthStart: 0.9,
+    widthEnd: 2.2,
+  },
+  {
+    id: 'harnen',
+    name: 'River Harnen',
+    points: [
+      [1648, 1236],
+      [1544, 1265],
+      [1464, 1284],
+      [1396, 1296],
+    ],
+    widthStart: 1.0,
+    widthEnd: 2.7,
+  },
+  // ---- Mirkwood, Dale & Rhûn ----
   {
     id: 'forest-river',
     name: 'Forest River',
@@ -650,6 +874,17 @@ export const RIVERS: RiverPath[] = [
     ],
     widthStart: 0.9,
     widthEnd: 2.2,
+  },
+  {
+    id: 'enchanted-river',
+    name: 'Enchanted Stream',
+    points: [
+      [1386, 506],
+      [1414, 474],
+      [1436, 430],
+    ],
+    widthStart: 0.6,
+    widthEnd: 1.3,
   },
   {
     id: 'celduin',
@@ -678,36 +913,36 @@ export const RIVERS: RiverPath[] = [
     widthStart: 0.9,
     widthEnd: 2.2,
   },
+  // ---- Mordor / Nûrnen Feeders ----
   {
-    id: 'poros',
-    name: 'River Poros',
+    id: 'nurn-north',
+    name: 'Nûrnen Feeder',
     points: [
-      [1592, 1152],
-      [1534, 1154],
-      [1474, 1146],
+      [1636, 1084],
+      [1684, 1102],
+      [1724, 1114],
     ],
-    widthStart: 0.9,
-    widthEnd: 2.1,
+    widthStart: 0.6,
+    widthEnd: 1.4,
   },
   {
-    id: 'harnen',
-    name: 'River Harnen',
+    id: 'nurn-south',
+    name: 'Southern Nûrn River',
     points: [
-      [1636, 1236],
-      [1544, 1265],
-      [1464, 1284],
-      [1400, 1296],
+      [1834, 1168],
+      [1798, 1148],
+      [1776, 1136],
     ],
-    widthStart: 1.0,
-    widthEnd: 2.6,
+    widthStart: 0.6,
+    widthEnd: 1.4,
   },
 ];
 
-/** Canonical Third Age road network rendered delicately beneath journeys */
 export const ROADS: RoadPath[] = [
   {
     id: 'great-east-road',
     name: 'Great East Road',
+    kind: 'highway',
     major: true,
     points: [
       [574, 512],
@@ -721,13 +956,12 @@ export const ROADS: RoadPath[] = [
       [1062, 534],
       [1134, 514],
       [1244, 496],
-      [1310, 500],
-      [1468, 504],
     ],
   },
   {
     id: 'greenway',
-    name: 'The Greenway (North–South Road)',
+    name: 'The Greenway',
+    kind: 'highway',
     major: true,
     points: [
       [854, 448],
@@ -735,13 +969,13 @@ export const ROADS: RoadPath[] = [
       [874, 650],
       [878, 760],
       [942, 855],
-      [1036, 950],
-      [1088, 898],
+      [1048, 964],
     ],
   },
   {
     id: 'great-west-road',
-    name: 'Great West Road (Rohan to Gondor)',
+    name: 'Great West Road',
+    kind: 'highway',
     major: true,
     points: [
       [1048, 964],
@@ -755,23 +989,72 @@ export const ROADS: RoadPath[] = [
     ],
   },
   {
-    id: 'harad-road',
-    name: 'Harad Road',
+    id: 'south-gondor-road',
+    name: 'Pelargir & Harad Road',
+    kind: 'road',
     points: [
-      [1554, 1036],
-      [1546, 1110],
-      [1518, 1188],
-      [1478, 1280],
+      [1496, 1030],
+      [1482, 1084],
+      [1466, 1134],
+      [1526, 1152],
+      [1496, 1245],
       [1456, 1388],
+    ],
+  },
+  {
+    id: 'ithilien-road',
+    name: 'North–South Ithilien Road',
+    kind: 'road',
+    points: [
+      [1608, 938],
+      [1568, 976],
+      [1554, 1034],
+      [1544, 1110],
+      [1526, 1152],
+    ],
+  },
+  {
+    id: 'saurons-road',
+    name: 'Sauron’s Road',
+    kind: 'road',
+    points: [
+      [1608, 938],
+      [1648, 978],
+      [1664, 1016],
+      [1724, 992],
+    ],
+  },
+  {
+    id: 'old-forest-road',
+    name: 'Old Forest Road',
+    kind: 'trail',
+    points: [
+      [1244, 496],
+      [1310, 504],
+      [1404, 520],
+      [1496, 514],
+    ],
+  },
+  {
+    id: 'hollin-road',
+    name: 'Hollin Ridge Trail',
+    kind: 'trail',
+    points: [
+      [1062, 534],
+      [1042, 604],
+      [1028, 666],
+      [1106, 682],
     ],
   },
 ];
 
 export const BIOMES: BiomePolygon[] = [
+  // ---- Cultivated Shire, Bree & Gondor Farmlands ----
   {
     id: 'shire-hills',
     name: 'The Shire',
-    type: 'green-hills',
+    type: 'farmland',
+    showLabel: false,
     points: [
       [675, 522],
       [754, 512],
@@ -782,72 +1065,190 @@ export const BIOMES: BiomePolygon[] = [
     ],
   },
   {
+    id: 'bree-farmlands',
+    name: 'Bree-land',
+    type: 'farmland',
+    showLabel: false,
+    points: [
+      [848, 520],
+      [898, 516],
+      [904, 562],
+      [854, 564],
+    ],
+  },
+  {
+    id: 'pelennor-lebennin',
+    name: 'Vales of Lebennin',
+    type: 'farmland',
+    showLabel: true,
+    points: [
+      [1260, 1054],
+      [1498, 1040],
+      [1506, 1126],
+      [1386, 1166],
+      [1254, 1146],
+    ],
+  },
+  {
+    id: 'westfold-pastures',
+    name: 'Westfold Vale',
+    type: 'farmland',
+    showLabel: false,
+    points: [
+      [1096, 944],
+      [1252, 954],
+      [1260, 1002],
+      [1108, 990],
+    ],
+  },
+  // ---- Upland Heaths & Moors ----
+  {
+    id: 'ettenmoors-heath',
+    name: 'Weather Hills & Moors',
+    type: 'heath',
+    showLabel: false,
+    points: [
+      [906, 440],
+      [1050, 428],
+      [1066, 496],
+      [918, 512],
+    ],
+  },
+  {
+    id: 'hollin-heath',
+    name: 'Uplands of Hollin',
+    type: 'heath',
+    showLabel: false,
+    points: [
+      [982, 622],
+      [1086, 618],
+      [1092, 718],
+      [988, 716],
+    ],
+  },
+  // ---- Woodlands & Great Forests ----
+  {
     id: 'eryn-vorn',
     name: 'Eryn Vorn',
     type: 'forest',
+    showLabel: true,
     points: [
-      [626, 706],
-      [672, 700],
-      [684, 742],
-      [646, 754],
-      [614, 734],
+      [618, 698],
+      [678, 694],
+      [690, 748],
+      [646, 762],
+      [608, 736],
+    ],
+  },
+  {
+    id: 'woody-end',
+    name: 'Woody End',
+    type: 'forest',
+    showLabel: false,
+    points: [
+      [748, 576],
+      [760, 570],
+      [774, 573],
+      [782, 583],
+      [779, 596],
+      [766, 603],
+      [751, 598],
+      [745, 587],
     ],
   },
   {
     id: 'old-forest',
     name: 'Old Forest',
     type: 'forest',
+    showLabel: false,
     points: [
-      [796, 548],
-      [832, 544],
-      [838, 592],
-      [802, 598],
+      [792, 550],
+      [806, 541],
+      [824, 543],
+      [836, 554],
+      [842, 572],
+      [835, 592],
+      [818, 603],
+      [798, 599],
+      [790, 576],
     ],
   },
   {
     id: 'chetwood',
     name: 'Chetwood',
     type: 'forest',
+    showLabel: true,
     points: [
       [874, 514],
-      [918, 512],
-      [924, 556],
-      [882, 560],
+      [888, 504],
+      [908, 506],
+      [924, 516],
+      [928, 534],
+      [918, 552],
+      [898, 558],
+      [880, 550],
+      [872, 532],
     ],
   },
   {
     id: 'trollshaws',
     name: 'Trollshaws',
     type: 'forest',
+    showLabel: false,
     points: [
-      [974, 502],
-      [1044, 496],
-      [1050, 554],
-      [982, 564],
+      [970, 506],
+      [992, 492],
+      [1022, 488],
+      [1046, 496],
+      [1056, 518],
+      [1050, 548],
+      [1028, 564],
+      [996, 568],
+      [976, 554],
+      [966, 530],
+    ],
+  },
+  {
+    id: 'harlindon-woods',
+    name: 'Woods of Harlindon',
+    type: 'forest',
+    showLabel: false,
+    points: [
+      [468, 586],
+      [496, 568],
+      [532, 566],
+      [556, 582],
+      [564, 616],
+      [548, 646],
+      [514, 658],
+      [480, 648],
+      [462, 618],
     ],
   },
   {
     id: 'lothlorien',
     name: 'Lothlórien',
     type: 'golden-forest',
+    showLabel: false,
     points: [
-      [1160, 676],
-      [1222, 672],
-      [1232, 732],
-      [1178, 744],
-      [1152, 710],
+      [1156, 672],
+      [1226, 668],
+      [1236, 736],
+      [1178, 748],
+      [1148, 712],
     ],
   },
   {
     id: 'fangorn',
     name: 'Fangorn Forest',
     type: 'forest',
+    showLabel: false,
     points: [
-      [1128, 804],
-      [1212, 794],
-      [1234, 856],
-      [1190, 898],
-      [1124, 876],
+      [1122, 798],
+      [1216, 790],
+      [1238, 860],
+      [1190, 902],
+      [1118, 878],
     ],
   },
   {
@@ -860,7 +1261,7 @@ export const BIOMES: BiomePolygon[] = [
       [1485, 368],
       [1516, 476],
       [1482, 566],
-      [1426, 596],
+      [1424, 598],
       [1466, 654],
       [1414, 732],
       [1308, 738],
@@ -873,7 +1274,6 @@ export const BIOMES: BiomePolygon[] = [
     name: 'Mirkwood',
     type: 'dark-forest',
     eraOnly: 'third-age',
-    // Includes the authentic indented East Bight on Mirkwood's southeastern border!
     points: [
       [1288, 376],
       [1485, 368],
@@ -891,35 +1291,86 @@ export const BIOMES: BiomePolygon[] = [
     id: 'druadan-forest',
     name: 'Drúadan Forest',
     type: 'forest',
+    showLabel: true,
     points: [
-      [1428, 976],
-      [1478, 972],
-      [1486, 1004],
-      [1438, 1010],
+      [1418, 980],
+      [1438, 968],
+      [1466, 966],
+      [1486, 976],
+      [1492, 996],
+      [1476, 1010],
+      [1444, 1014],
+      [1422, 1002],
     ],
   },
   {
     id: 'ithilien-woods',
     name: 'Ithilien',
     type: 'forest',
+    showLabel: true,
     points: [
-      [1540, 998],
-      [1574, 996],
-      [1580, 1114],
-      [1538, 1118],
+      [1538, 988],
+      [1560, 982],
+      [1578, 992],
+      [1584, 1028],
+      [1582, 1074],
+      [1578, 1114],
+      [1556, 1128],
+      [1534, 1118],
+      [1530, 1072],
+      [1534, 1026],
+    ],
+  },
+  // ---- Marshes & Fens ----
+  {
+    id: 'midgewater-marshes',
+    name: 'Midgewater Marshes',
+    type: 'marsh',
+    showLabel: true,
+    points: [
+      [888, 512],
+      [924, 510],
+      [926, 536],
+      [890, 538],
+    ],
+  },
+  {
+    id: 'swanfleet-marshes',
+    name: 'Nîn-in-Eilph (Swanfleet)',
+    type: 'marsh',
+    showLabel: true,
+    points: [
+      [956, 672],
+      [1008, 670],
+      [1012, 712],
+      [958, 710],
     ],
   },
   {
     id: 'dead-marshes',
     name: 'Dead Marshes',
     type: 'marsh',
+    showLabel: false,
     points: [
-      [1488, 888],
-      [1578, 886],
-      [1586, 946],
-      [1504, 952],
+      [1482, 886],
+      [1578, 884],
+      [1586, 948],
+      [1496, 954],
     ],
   },
+  {
+    id: 'nindalf-wetwang',
+    name: 'Nindalf (Wetwang)',
+    type: 'marsh',
+    showLabel: true,
+    points: [
+      [1428, 932],
+      [1488, 928],
+      [1496, 968],
+      [1432, 970],
+    ],
+  },
+  // ---- Mordor, Steppes & Deserts ----
   {
     id: 'southlands-second-age',
     name: 'The Southlands',
@@ -937,6 +1388,7 @@ export const BIOMES: BiomePolygon[] = [
     name: 'Plateau of Gorgoroth',
     type: 'ash-plain',
     eraOnly: 'third-age',
+    showLabel: true,
     points: [
       [1606, 950],
       [1728, 942],
@@ -985,21 +1437,22 @@ export const BIOMES: BiomePolygon[] = [
 ];
 
 export const REGION_LABELS: RegionLabel[] = [
-  { id: 'lbl-belegaer', text: 'THE GREAT SEA\nBELEGAER', coords: [275, 760], size: 'lg', isWater: true },
-  { id: 'lbl-bay-belfalas', text: 'BAY OF BELFALAS', coords: [1155, 1260], size: 'md', isWater: true },
-  { id: 'lbl-forodwaith', text: 'FORODWAITH', coords: [1080, 122], size: 'lg' },
-  { id: 'lbl-eriador', text: 'ERIADOR', coords: [842, 466], size: 'lg' },
-  { id: 'lbl-lindon', text: 'LINDON', coords: [488, 412], size: 'md' },
-  { id: 'lbl-eregion', text: 'EREGION', coords: [1018, 675], size: 'md' },
-  { id: 'lbl-rhovanion', text: 'RHOVANION', coords: [1655, 515], size: 'md' },
-  { id: 'lbl-mirkwood', text: 'MIRKWOOD', coords: [1378, 575], size: 'lg', eraText: { 'second-age': 'GREENWOOD\nTHE GREAT' } },
-  { id: 'lbl-rohan', text: 'ROHAN', coords: [1255, 922], size: 'md', eraText: { 'second-age': 'CALENARDHON' } },
-  { id: 'lbl-gondor', text: 'GONDOR', coords: [1372, 1086], size: 'lg' },
-  { id: 'lbl-mordor', text: 'MORDOR', coords: [1736, 1046], size: 'lg', eraText: { 'second-age': 'THE SOUTHLANDS' } },
-  { id: 'lbl-rhun', text: 'RHÛN', coords: [2098, 792], size: 'lg' },
-  { id: 'lbl-harad', text: 'HARADWAITH', coords: [1670, 1435], size: 'lg' },
-  { id: 'lbl-khand', text: 'KHAND', coords: [1952, 1265], size: 'md' },
-  { id: 'lbl-numenor', text: 'NÚMENOR', coords: [224, 1326], size: 'lg', eraOnly: 'second-age' },
-  { id: 'lbl-misty', text: 'MISTY MOUNTAINS', coords: [1114, 560], size: 'sm', rotation: -1.48 },
-  { id: 'lbl-white', text: 'WHITE MOUNTAINS', coords: [1246, 1052], size: 'sm', rotation: 0.14 },
+  { id: 'lbl-belegaer', text: 'Belegaer · The Great Sea', coords: [275, 760], size: 'lg', isWater: true },
+  { id: 'lbl-bay-belfalas', text: 'Bay of Belfalas', coords: [1155, 1255], size: 'md', isWater: true },
+  { id: 'lbl-gulf-lune', text: 'Gulf of Lune', coords: [518, 512], size: 'sm', isWater: true },
+  { id: 'lbl-forodwaith', text: 'Forodwaith', coords: [1080, 122], size: 'lg' },
+  { id: 'lbl-eriador', text: 'Eriador', coords: [842, 466], size: 'lg' },
+  { id: 'lbl-shire', text: 'The Shire', coords: [728, 530], size: 'sm' },
+  { id: 'lbl-minhiriath', text: 'Minhiriath', coords: [776, 725], size: 'sm' },
+  { id: 'lbl-enedwaith', text: 'Enedwaith', coords: [924, 886], size: 'sm' },
+  { id: 'lbl-lindon', text: 'Lindon', coords: [495, 412], size: 'md' },
+  { id: 'lbl-rhovanion', text: 'Rhovanion', coords: [1655, 515], size: 'md' },
+  { id: 'lbl-mirkwood', text: 'Mirkwood', coords: [1378, 575], size: 'lg', eraText: { 'second-age': 'Greenwood the Great' } },
+  { id: 'lbl-rohan', text: 'Rohan', coords: [1268, 916], size: 'lg', eraText: { 'second-age': 'Calenardhon' } },
+  { id: 'lbl-gondor', text: 'Gondor', coords: [1356, 1086], size: 'lg' },
+  { id: 'lbl-mordor', text: 'Mordor', coords: [1748, 1054], size: 'lg', eraText: { 'second-age': 'The Southlands' } },
+  { id: 'lbl-rhun', text: 'Rhûn', coords: [2098, 792], size: 'lg' },
+  { id: 'lbl-harad', text: 'Haradwaith', coords: [1670, 1435], size: 'lg' },
+  { id: 'lbl-khand', text: 'Khand', coords: [1952, 1265], size: 'md' },
+  { id: 'lbl-numenor', text: 'Númenor', coords: [224, 1326], size: 'lg', eraOnly: 'second-age' },
 ];
